@@ -31,6 +31,7 @@ Item {
 
     property string toastText: ""
     property bool toastError: false
+    property bool timeOverVisible: false
 
     readonly property bool wide: width >= 980
     readonly property string headFont: Qt.fontFamilies().indexOf("Bahnschrift") >= 0 ? "Bahnschrift"
@@ -39,6 +40,11 @@ Item {
 
     Component.onCompleted: {
         emailField.input.text = Chiaki.settings.insidEmail;
+        // back from a game: show "time is over" if the booking ran out
+        if (Chiaki.insidEndReason === "time")
+            timeOverVisible = true;
+        Chiaki.insidEndReason = "";
+        Chiaki.insidEndsAt = 0;
         if (page === "home")
             refreshMe();
     }
@@ -151,6 +157,23 @@ Item {
             bookings = data.bookings || [];
             if (data.user)
                 Chiaki.settings.insidEmail = data.user.email;
+        });
+    }
+
+    function canPlay(b) {
+        return b && nowTs >= b.start - 120 && nowTs < b.end;
+    }
+
+    function play(b) {
+        api("POST", "/play", {booking_id: b.id}, function(data) {
+            Chiaki.insidBookingId = b.id;
+            Chiaki.insidWarnSeconds = data.warn_before_end || 600;
+            Chiaki.insidEndReason = "";
+            Chiaki.insidEndsAt = (data.ends_at - skew) * 1000;
+            if (!Chiaki.insidConnect(data)) {
+                Chiaki.insidEndsAt = 0;
+                toast("Не удалось подключиться к приставке. Напиши в поддержку.", true);
+            }
         });
     }
 
@@ -794,11 +817,28 @@ Item {
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
-                    PrimaryButton {
-                        big: true
+                    RowLayout {
                         Layout.topMargin: 10
-                        text: "Забронировать время"
-                        onClicked: view.openSchedule()
+                        spacing: 14
+                        PrimaryButton {
+                            big: true
+                            visible: view.canPlay(heroText.next)
+                            text: view.busy ? "Подключаю…" : "Играть"
+                            enabled: !view.busy
+                            onClicked: view.play(heroText.next)
+                        }
+                        PrimaryButton {
+                            big: true
+                            visible: !view.canPlay(heroText.next)
+                            text: "Забронировать время"
+                            onClicked: view.openSchedule()
+                        }
+                        GhostButton {
+                            visible: view.canPlay(heroText.next)
+                            implicitHeight: 58
+                            text: "Забронировать ещё"
+                            onClicked: view.openSchedule()
+                        }
                     }
                 }
             }
@@ -902,6 +942,12 @@ Item {
                                 font.family: view.headFont
                                 font.pixelSize: 22
                                 font.weight: Font.DemiBold
+                            }
+                            PrimaryButton {
+                                visible: view.canPlay(card.modelData)
+                                text: "Играть"
+                                enabled: !view.busy
+                                onClicked: view.play(card.modelData)
                             }
                         }
                     }
@@ -1198,6 +1244,68 @@ Item {
                     text: view.busy ? "Секунду…" : "Забронировать"
                     enabled: !view.busy
                     onClicked: view.book()
+                }
+            }
+        }
+    }
+
+    // ---------- time is over ----------
+    Rectangle {
+        anchors.fill: parent
+        z: 90
+        visible: view.timeOverVisible
+        color: Qt.rgba(0.03, 0.01, 0.07, 0.78)
+        MouseArea { anchors.fill: parent }
+
+        Glass {
+            anchors.centerIn: parent
+            width: Math.min(520, parent.width - 48)
+            height: timeOverColumn.implicitHeight + 72
+            color: Qt.rgba(0.11, 0.05, 0.20, 0.96)
+            border.color: Qt.rgba(1, 0.45, 0.6, 0.45)
+            ColumnLayout {
+                id: timeOverColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 36
+                spacing: 14
+                Image {
+                    source: "insid/insid-logo.svg"
+                    sourceSize.width: 128
+                    sourceSize.height: 128
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 64
+                }
+                Text {
+                    text: "Время закончилось"
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 34
+                    font.weight: Font.Bold
+                }
+                Text {
+                    text: "Спасибо за игру! Хочешь ещё — забронируй следующий час, это пара кликов."
+                    color: "#d6c9ee"
+                    font.pixelSize: 17
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    Layout.topMargin: 8
+                    spacing: 12
+                    PrimaryButton {
+                        text: "Забронировать ещё"
+                        onClicked: {
+                            view.timeOverVisible = false;
+                            view.openSchedule();
+                        }
+                    }
+                    GhostButton {
+                        implicitHeight: 48
+                        text: "Закрыть"
+                        onClicked: view.timeOverVisible = false
+                    }
                 }
             }
         }

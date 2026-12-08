@@ -93,6 +93,11 @@ class QmlBackend : public QObject
     Q_PROPERTY(bool controllerMappingInProgress READ controllerMappingInProgress NOTIFY controllerMappingInProgressChanged)
     Q_PROPERTY(bool controllerMappingAltered READ controllerMappingAltered NOTIFY controllerMappingAlteredChanged)
     Q_PROPERTY(bool enableAnalogStickMapping READ enableAnalogStickMapping WRITE setEnableAnalogStickMapping NOTIFY enableAnalogStickMappingChanged)
+    // INSID: the paid session that is being played (end time in local milliseconds, 0 = none)
+    Q_PROPERTY(double insidEndsAt MEMBER insid_ends_at NOTIFY insidSessionChanged)
+    Q_PROPERTY(int insidBookingId MEMBER insid_booking_id NOTIFY insidSessionChanged)
+    Q_PROPERTY(int insidWarnSeconds MEMBER insid_warn_seconds NOTIFY insidSessionChanged)
+    Q_PROPERTY(QString insidEndReason MEMBER insid_end_reason NOTIFY insidSessionChanged)
 
 public:
 
@@ -190,6 +195,8 @@ public:
     Q_INVOKABLE void connectToHost(int index, QString nickname = QString());
     // INSID: connection keys of the console registered on this computer (for the admin page)
     Q_INVOKABLE QString insidConsoleKeys() const;
+    // INSID: connect to the console with the data the server returned for "Play"
+    Q_INVOKABLE bool insidConnect(const QVariantMap &play);
     Q_INVOKABLE void copyText(const QString &text) const;
     Q_INVOKABLE void stopSession(bool sleep);
     Q_INVOKABLE void sessionGoHome();
@@ -241,6 +248,7 @@ signals:
     void psnTokenChanged();
     void psnCredsExpired();
     void autoConnectChanged();
+    void insidSessionChanged();
     void wakeupStartInitiated();
     void wakeupStartFailed();
     void windowTypeUpdated(WindowType type);
@@ -333,6 +341,10 @@ private:
     bool controller_mapping_in_progress = false;
     bool enable_analog_stick_mapping = false;
     bool resume_session = false;
+    double insid_ends_at = 0.0;
+    int insid_booking_id = 0;
+    int insid_warn_seconds = 600;
+    QString insid_end_reason;
     bool settings_allocd = false;
     HostMAC auto_connect_mac = {};
     QString auto_connect_nickname = "";

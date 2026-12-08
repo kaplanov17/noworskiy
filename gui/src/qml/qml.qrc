@@ -4,6 +4,7 @@
     <file>Main.qml</file>
     <file>MainView.qml</file>
     <file>InsidView.qml</file>
+    <file>InsidStreamOverlay.qml</file>
     <file>insid/insid-sunset.svg</file>
     <file>insid/insid-glow.svg</file>
     <file>insid/insid-logo.svg</file>

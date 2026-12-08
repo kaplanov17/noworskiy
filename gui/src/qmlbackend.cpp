@@ -1552,6 +1552,64 @@ QString QmlBackend::insidConsoleKeys() const
     return QString();
 }
 
+bool QmlBackend::insidConnect(const QVariantMap &play)
+{
+    const QString host = play.value("host").toString().trimmed();
+    const QVariantMap keys = play.value("regist").toMap();
+    const QByteArray regist_key = QByteArray::fromBase64(keys.value("regist_key").toString().toLatin1());
+    const QByteArray rp_key = QByteArray::fromBase64(keys.value("rp_key").toString().toLatin1());
+    if (host.isEmpty() || regist_key.size() != 16 || rp_key.size() != 16)
+    {
+        qCWarning(chiakiGui) << "INSID: incomplete connection data from the server";
+        return false;
+    }
+    if (session)
+    {
+        qCWarning(chiakiGui) << "INSID: a session is already running";
+        return false;
+    }
+    const ChiakiTarget target = static_cast<ChiakiTarget>(keys.value("target", static_cast<int>(CHIAKI_TARGET_PS5_1)).toInt());
+    QString nickname = keys.value("nickname").toString();
+    const QString console_pin = keys.value("console_pin").toString();
+
+    window->setWindowAdjustable(false);
+    // Wake the console in case it is in rest mode (the packet goes through the gate like the stream).
+    sendWakeup(host, regist_key, chiaki_target_is_ps5(target));
+
+    bool fullscreen = false, zoom = false, stretch = false;
+    switch (settings->GetWindowType()) {
+    case WindowType::Fullscreen:
+        fullscreen = true;
+        break;
+    case WindowType::Zoom:
+        zoom = true;
+        break;
+    case WindowType::Stretch:
+        stretch = true;
+        break;
+    default:
+        break;
+    }
+    emit windowTypeUpdated(settings->GetWindowType());
+
+    resume_session = false;
+    StreamSessionConnectInfo info(
+            settings,
+            target,
+            host,
+            std::move(nickname),
+            regist_key,
+            rp_key,
+            console_pin,
+            QString(),
+            false,
+            fullscreen,
+            zoom,
+            stretch);
+    createSession(info);
+    return true;
+}
+
 void QmlBackend::copyText(const QString &text) const
 {
     QGuiApplication::clipboard()->setText(text);

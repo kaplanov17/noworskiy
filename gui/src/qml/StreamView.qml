@@ -1302,4 +1302,15 @@ Item {
                 sessionLoading = false;
         }
     }
+
+    // INSID: time left of the booking, warning, automatic stop
+    InsidStreamOverlay {
+        anchors.fill: parent
+        z: 1000
+        separateMode: view.useSeparateMenuWindow
+        hostWindow: view.hostWindow
+        windowX: view.separateStatsX
+        windowY: view.separateStatsY
+        windowWidth: view.separateStatsWidth
+    }
 }
