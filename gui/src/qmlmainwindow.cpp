@@ -7661,8 +7661,8 @@ void QmlMainWindow::render()
 
 bool QmlMainWindow::handleShortcut(QKeyEvent *event)
 {
-    // While playing in INSID mode, Ctrl is a game key (driving mode),
-    // so only the menu (Ctrl+O) and fullscreen (F11) shortcuts stay active.
+    // While playing in INSID mode, keep Ctrl+letter shortcuts from firing by accident;
+    // only the menu (Ctrl+O) and fullscreen (F11) shortcuts stay active.
     if (insid_mouse_captured && event->key() != Qt::Key_O && event->key() != Qt::Key_F11)
         return false;
     if (event->modifiers() == Qt::NoModifier) {

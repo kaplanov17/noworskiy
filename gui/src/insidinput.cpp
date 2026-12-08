@@ -36,7 +36,7 @@ constexpr int MOUSE_MIDDLE = 0x7f100003;
 constexpr int MOUSE_BACK = 0x7f100004;
 constexpr int MOUSE_FORWARD = 0x7f100005;
 
-// On foot. Close to the GTA V PC controls, translated to the PS5 pad.
+// On foot. GTA PC style keys, translated to the GTA VI PS5 controls.
 const Binding foot_layout[] = {
 	{Qt::Key_W,          ActLeftUp,    0},
 	{Qt::Key_S,          ActLeftDown,  0},
@@ -44,24 +44,23 @@ const Binding foot_layout[] = {
 	{Qt::Key_D,          ActLeftRight, 0},
 	{MOUSE_LEFT,         ActR2,        0},                                 // shoot
 	{MOUSE_RIGHT,        ActL2,        0},                                 // aim
-	{MOUSE_MIDDLE,       ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},
-	{Qt::Key_Shift,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // sprint
-	{Qt::Key_Space,      ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // jump
-	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // melee
-	{Qt::Key_R,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // reload
-	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // enter / exit vehicle
+	{MOUSE_MIDDLE,       ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},       // look back / zoom
+	{Qt::Key_Shift,      ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // sprint
+	{Qt::Key_Space,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // jump / climb
+	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // interact / enter vehicle
+	{Qt::Key_R,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // reload (quick magazine change while aiming)
+	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // melee
+	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // crouch
 	{Qt::Key_Q,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // cover
-	{Qt::Key_CapsLock,   ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // weapon wheel
-	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // crouch / stealth
+	{Qt::Key_CapsLock,   ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // gear / weapon wheel
 	{Qt::Key_X,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},       // look back
-	{Qt::Key_V,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // camera
-	{Qt::Key_M,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // interaction menu (hold)
+	{Qt::Key_M,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // map
 	{Qt::Key_Escape,     ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},  // pause
 	{Qt::Key_P,          ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},
 	{Qt::Key_Up,         ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_UP},  // phone
-	{Qt::Key_Down,       ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN},
-	{Qt::Key_Left,       ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT},
-	{Qt::Key_Right,      ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT},
+	{Qt::Key_Down,       ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN},  // quick navigation
+	{Qt::Key_Left,       ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT},  // radio
+	{Qt::Key_Right,      ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT}, // partner menu
 	{Qt::Key_Return,     ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // menus: OK
 	{Qt::Key_Enter,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},
 	{Qt::Key_Backspace,  ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // menus: back
@@ -70,16 +69,19 @@ const Binding foot_layout[] = {
 	{MOUSE_FORWARD,      ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT},
 };
 
-// Driving layer (toggled with Ctrl). Keys not listed here keep their on-foot meaning.
+// Driving layer (toggled with the 1 key). Keys not listed here keep their on-foot meaning.
 const Binding driving_layout[] = {
 	{Qt::Key_W,          ActR2,        0},                                 // gas
 	{Qt::Key_S,          ActL2,        0},                                 // brake / reverse
 	{Qt::Key_A,          ActLeftLeft,  0},
 	{Qt::Key_D,          ActLeftRight, 0},
-	{Qt::Key_Space,      ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // handbrake
-	{MOUSE_LEFT,         ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // shoot from the car
+	{Qt::Key_Space,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // handbrake
+	{MOUSE_LEFT,         ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // shoot
+	{MOUSE_RIGHT,        ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // weapon (aim)
 	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // exit vehicle
-	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // horn
+	{Qt::Key_H,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // horn / nitro
+	{Qt::Key_Up,         ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_UP},  // interaction
+	{Qt::Key_Left,       ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT},  // vehicle menu
 };
 
 const Binding *FindBinding(const Binding *layout, size_t count, int key)
@@ -172,30 +174,18 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 	if(event->isAutoRepeat())
 		return true;
 
-	if(key == Qt::Key_Control)
+	if(key == Qt::Key_1)
 	{
-		// Ctrl pressed and released alone toggles the driving layer.
-		// Ctrl used together with another key (a shortcut) does not.
+		// the 1 key switches between on foot and driving
 		if(press)
 		{
-			ctrl_down = true;
-			ctrl_used = false;
-		}
-		else if(ctrl_down)
-		{
-			ctrl_down = false;
-			if(!ctrl_used)
-			{
-				driving = !driving;
-				qInfo() << "INSID input: driving mode" << (driving ? "on" : "off");
-				emit DrivingModeChanged(driving);
-				Rebuild();
-			}
+			driving = !driving;
+			qInfo() << "INSID input: driving mode" << (driving ? "on" : "off");
+			emit DrivingModeChanged(driving);
+			Rebuild();
 		}
 		return true;
 	}
-	if(press && ctrl_down)
-		ctrl_used = true;
 
 	if(press)
 		held.insert(key);
@@ -238,8 +228,6 @@ void InsidInput::HandleMouseDelta(double dx, double dy)
 void InsidInput::ReleaseAll()
 {
 	held.clear();
-	ctrl_down = false;
-	ctrl_used = false;
 	acc_dx = acc_dy = 0.0;
 	vel_x = vel_y = 0.0;
 	stick_x = stick_y = 0;

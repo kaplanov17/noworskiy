@@ -1,6 +1,6 @@
 // INSID: keyboard + mouse to PS5 controller translation.
 // Mouse movement becomes the right stick, keys are tracked one by one,
-// and a second "driving" layer is toggled with Ctrl.
+// and a second "driving" layer is toggled with the 1 key.
 
 #ifndef INSID_INPUT_H
 #define INSID_INPUT_H
@@ -41,8 +41,6 @@ class InsidInput : public QObject
 		Settings *settings;
 		QSet<int> held;
 		bool driving = false;
-		bool ctrl_down = false;
-		bool ctrl_used = false;
 
 		double acc_dx = 0.0, acc_dy = 0.0;
 		double vel_x = 0.0, vel_y = 0.0;
