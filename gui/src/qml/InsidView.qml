@@ -1,5 +1,6 @@
 // INSID: account, "my games" and the booking schedule.
 // Talks to the INSID server (Chiaki.settings.insidServer + /api/v1).
+// Look: warm sunset, palms, glass cards. All artwork is our own (insid/*.svg).
 
 import QtQuick
 import QtQuick.Layouts
@@ -8,17 +9,14 @@ import QtQuick.Controls.Material
 
 import org.streetpea.chiaking
 
-Pane {
+Item {
     id: view
-    padding: 0
     focus: true
 
+    // ---------- state ----------
     property string page: Chiaki.settings.insidToken ? "home" : "login"
     property bool busy: false
-    property string errorText: ""
-    property string infoText: ""
     property bool registerMode: false
-    property string consoleKeys: ""
 
     property var bookings: []
     property var slots: []
@@ -31,12 +29,34 @@ Pane {
     property int selectedIndex: -1
     property int selectedHours: 1
 
+    property string toastText: ""
+    property bool toastError: false
+
+    readonly property bool wide: width >= 980
+    readonly property string headFont: Qt.fontFamilies().indexOf("Bahnschrift") >= 0 ? "Bahnschrift"
+                                       : (Qt.fontFamilies().indexOf("Segoe UI") >= 0 ? "Segoe UI" : "")
+    readonly property string bodyFont: Qt.fontFamilies().indexOf("Segoe UI") >= 0 ? "Segoe UI" : ""
+
     Component.onCompleted: {
-        consoleKeys = Chiaki.insidConsoleKeys();
+        emailField.input.text = Chiaki.settings.insidEmail;
         if (page === "home")
             refreshMe();
     }
     StackView.onActivated: forceActiveFocus(Qt.TabFocusReason)
+
+    // Admin only: copy the console keys of this computer (one-time setup per console).
+    Shortcut {
+        sequence: "Ctrl+Shift+K"
+        onActivated: {
+            let keys = Chiaki.insidConsoleKeys();
+            if (keys) {
+                Chiaki.copyText(keys);
+                view.toast("Ключи приставки скопированы. Вставьте их в админке: «Приставки» → «Ключи подключения» → «Сохранить».", false);
+            } else {
+                view.toast("На этом компьютере нет подключённой приставки.", true);
+            }
+        }
+    }
 
     // ---------- server ----------
     function api(method, path, body, onOk, onErr) {
@@ -62,49 +82,54 @@ Pane {
             }
             let msg;
             if (xhr.status === 0)
-                msg = "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.";
+                msg = "Нет связи с сервером. Проверь интернет и попробуй ещё раз.";
             else if (data && typeof data.detail === "string")
                 msg = data.detail;
             else if (data && data.detail)
-                msg = "Проверьте введённые данные.";
+                msg = "Проверь введённые данные.";
             else
-                msg = "Ошибка сервера (" + xhr.status + "). Попробуйте позже.";
+                msg = "Ошибка сервера (" + xhr.status + "). Попробуй позже.";
             if (xhr.status === 401 && path !== "/login" && path !== "/register") {
                 forgetLogin();
-                msg = "Войдите ещё раз.";
+                msg = "Войди ещё раз.";
             }
             if (onErr)
                 onErr(msg, xhr.status);
             else
-                errorText = msg;
+                toast(msg, true);
         };
         xhr.send(body ? JSON.stringify(body) : "");
     }
 
+    function toast(text, isError) {
+        toastText = text;
+        toastError = isError;
+        toastTimer.restart();
+    }
+
     function doAuth() {
-        errorText = "";
-        infoText = "";
-        let email = emailField.text.trim();
-        let password = passwordField.text;
+        let email = emailField.input.text.trim();
+        let password = passwordField.input.text;
         if (!email || !password) {
-            errorText = "Введите почту и пароль.";
+            toast("Введи почту и пароль.", true);
             return;
         }
         if (registerMode) {
             if (password.length < 6) {
-                errorText = "Пароль должен быть не короче 6 символов.";
+                toast("Пароль должен быть не короче 6 символов.", true);
                 return;
             }
-            if (password !== password2Field.text) {
-                errorText = "Пароли не совпадают.";
+            if (password !== password2Field.input.text) {
+                toast("Пароли не совпадают.", true);
                 return;
             }
         }
         api("POST", registerMode ? "/register" : "/login", {email: email, password: password}, function(data) {
             Chiaki.settings.insidToken = data.token;
             Chiaki.settings.insidEmail = data.user.email;
-            passwordField.text = "";
-            password2Field.text = "";
+            passwordField.input.text = "";
+            password2Field.input.text = "";
+            toastText = "";
             page = "home";
             refreshMe();
         });
@@ -117,8 +142,6 @@ Pane {
     }
 
     function logout() {
-        errorText = "";
-        infoText = "";
         api("POST", "/logout", null, function() {}, function() {});
         forgetLogin();
     }
@@ -132,8 +155,7 @@ Pane {
     }
 
     function openSchedule() {
-        errorText = "";
-        infoText = "";
+        toastText = "";
         page = "schedule";
         selectedIndex = -1;
         loadSchedule();
@@ -163,15 +185,15 @@ Pane {
         if (selectedIndex < 0)
             return;
         let s = slots[selectedIndex];
-        let summary = selectionText();
+        let summary = selectionTitle();
         api("POST", "/bookings", {start: s.start, hours: selectedHours}, function(data) {
             selectedIndex = -1;
             page = "home";
-            infoText = "Готово! Бронь: " + summary + ".";
+            toast("Готово! Бронь: " + summary + ".", false);
             refreshMe();
         }, function(msg, status) {
-            errorText = msg;
-            if (status === 409 || status === 400)
+            toast(msg, true);
+            if (status === 400)
                 loadSchedule();
         });
     }
@@ -181,17 +203,37 @@ Pane {
         return Qt.formatDate(new Date(ts * 1000), "yyyy-MM-dd");
     }
 
+    function keyDate(key) {
+        let p = key.split("-");
+        return new Date(parseInt(p[0]), parseInt(p[1]) - 1, parseInt(p[2]), 12, 0, 0);
+    }
+
+    function relDay(key) {
+        if (key === dayKey(nowTs))
+            return "Сегодня";
+        if (key === dayKey(nowTs + 86400))
+            return "Завтра";
+        return "";
+    }
+
+    function weekdayShort(key) {
+        let rel = relDay(key);
+        return rel ? rel : keyDate(key).toLocaleDateString(Qt.locale("ru_RU"), "ddd");
+    }
+
+    function dateShort(key) {
+        return keyDate(key).toLocaleDateString(Qt.locale("ru_RU"), "d MMM");
+    }
+
+    function shortDay(key) {
+        let rel = relDay(key);
+        return rel ? rel : keyDate(key).toLocaleDateString(Qt.locale("ru_RU"), "ddd, d MMM");
+    }
+
     function dayLabel(key) {
-        let today = dayKey(nowTs);
-        let tomorrow = dayKey(nowTs + 86400);
-        let parts = key.split("-");
-        let d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]), 12, 0, 0);
-        let text = d.toLocaleDateString(Qt.locale("ru_RU"), "ddd, d MMM");
-        if (key === today)
-            return "Сегодня, " + text;
-        if (key === tomorrow)
-            return "Завтра, " + text;
-        return text;
+        let rel = relDay(key);
+        let text = keyDate(key).toLocaleDateString(Qt.locale("ru_RU"), "ddd, d MMM");
+        return rel ? rel + ", " + text : text;
     }
 
     function fmtTime(ts) {
@@ -207,6 +249,10 @@ Pane {
         return many;
     }
 
+    function hoursText(n) {
+        return n + " " + plural(n, "час", "часа", "часов");
+    }
+
     function fmtDuration(sec) {
         sec = Math.max(0, Math.round(sec));
         let h = Math.floor(sec / 3600);
@@ -216,15 +262,12 @@ Pane {
         return Math.max(1, m) + " мин";
     }
 
-    function bookingTitle(b) {
-        let start = Math.max(b.start, 0);
-        return dayLabel(dayKey(start)) + ", " + fmtTime(start) + "–" + fmtTime(b.end);
+    function bookingHours(b) {
+        return Math.max(1, Math.round((b.end - b.start) / 3600));
     }
 
-    function bookingStatus(b) {
-        if (nowTs >= b.start)
-            return "Идёт сейчас · осталось " + fmtDuration(b.end - nowTs);
-        return "Начнётся через " + fmtDuration(b.start - nowTs);
+    function nextBooking() {
+        return bookings.length ? bookings[0] : null;
     }
 
     // ---------- schedule selection ----------
@@ -247,7 +290,6 @@ Pane {
     }
 
     function maxRun(i) {
-        // how many free hours in a row starting at slot i
         let n = 0;
         for (let j = i; j < slots.length && n < maxHours; j++) {
             if (!slots[j].free)
@@ -260,7 +302,6 @@ Pane {
     }
 
     function selectSlot(i) {
-        errorText = "";
         if (selectedIndex >= 0 && i > selectedIndex && i - selectedIndex < maxRun(selectedIndex)) {
             selectedHours = i - selectedIndex + 1;     // second click extends the range
             return;
@@ -284,14 +325,13 @@ Pane {
         return sum;
     }
 
-    function selectionText() {
+    function selectionTitle() {
         if (selectedIndex < 0 || selectedIndex >= slots.length)
             return "";
         let first = slots[selectedIndex];
         let last = slots[Math.min(slots.length - 1, selectedIndex + selectedHours - 1)];
         let start = Math.max(first.start, nowTs);
-        return dayLabel(dayKey(first.start)) + ", " + fmtTime(start) + "–" + fmtTime(last.end)
-            + " (" + selectedHours + " " + plural(selectedHours, "час", "часа", "часов") + ")";
+        return dayLabel(dayKey(first.start)) + " · " + fmtTime(start) + "–" + fmtTime(last.end);
     }
 
     Timer {
@@ -306,316 +346,889 @@ Pane {
         repeat: true
         onTriggered: view.refreshMe()
     }
+    Timer {
+        id: toastTimer
+        interval: 6500
+        onTriggered: view.toastText = ""
+    }
 
-    // ---------- screen ----------
-    Flickable {
-        id: flick
+    // ---------- building blocks ----------
+    component PrimaryButton: AbstractButton {
+        id: pb
+        property bool big: false
+        implicitHeight: big ? 58 : 48
+        implicitWidth: Math.max(big ? 240 : 150, pbLabel.implicitWidth + 52)
+        hoverEnabled: true
+        opacity: enabled ? 1.0 : 0.5
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        contentItem: Text {
+            id: pbLabel
+            text: pb.text
+            color: "white"
+            font.family: Qt.fontFamilies().indexOf("Bahnschrift") >= 0 ? "Bahnschrift" : ""
+            font.pixelSize: pb.big ? 20 : 17
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: height / 2
+            scale: pb.pressed ? 0.97 : 1.0
+            Behavior on scale { NumberAnimation { duration: 90 } }
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: pb.hovered ? "#ff5c98" : "#ff3d7f" }
+                GradientStop { position: 1.0; color: pb.hovered ? "#ffab66" : "#ff8a3d" }
+            }
+        }
+    }
+
+    component GhostButton: AbstractButton {
+        id: gb
+        implicitHeight: 42
+        implicitWidth: gbLabel.implicitWidth + 40
+        hoverEnabled: true
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        contentItem: Text {
+            id: gbLabel
+            text: gb.text
+            color: gb.hovered ? "white" : "#dccff2"
+            font.pixelSize: 16
+            font.weight: Font.Medium
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: height / 2
+            color: gb.hovered ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.07)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.16)
+        }
+    }
+
+    component Glass: Rectangle {
+        radius: 24
+        color: Qt.rgba(1, 1, 1, 0.055)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.10)
+    }
+
+    component Field: Rectangle {
+        id: fld
+        property alias input: fieldInput
+        property alias echoMode: fieldInput.echoMode
+        property alias inputMethodHints: fieldInput.inputMethodHints
+        property Item nextItem: null
+        property string placeholder: ""
+        signal accepted()
+        implicitHeight: 56
+        radius: 18
+        color: fieldInput.activeFocus ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.06)
+        border.width: 1
+        border.color: fieldInput.activeFocus ? "#ff5c98" : Qt.rgba(1, 1, 1, 0.12)
+        Behavior on color { ColorAnimation { duration: 120 } }
+        TextInput {
+            id: fieldInput
+            anchors.fill: parent
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            verticalAlignment: TextInput.AlignVCenter
+            color: "white"
+            selectionColor: "#ff3d7f"
+            selectedTextColor: "white"
+            font.pixelSize: 18
+            clip: true
+            selectByMouse: true
+            KeyNavigation.tab: fld.nextItem
+            onAccepted: fld.accepted()
+        }
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 20
+            anchors.verticalCenter: parent.verticalCenter
+            text: fld.placeholder
+            color: "#8f7cb3"
+            font.pixelSize: 18
+            visible: fieldInput.text.length === 0
+        }
+    }
+
+    component Chip: Rectangle {
+        id: chip
+        property string text: ""
+        property color textColor: "#dccff2"
+        implicitHeight: 32
+        implicitWidth: chipText.implicitWidth + 28
+        radius: height / 2
+        color: Qt.rgba(1, 1, 1, 0.08)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.12)
+        Text {
+            id: chipText
+            anchors.centerIn: parent
+            text: chip.text
+            color: chip.textColor
+            font.pixelSize: 14
+            font.weight: Font.Medium
+        }
+    }
+
+    component Hero: Item {
+        id: hero
+        property real darken: 0.0
+        property bool showSun: false
+        clip: true
+        Image {
+            id: heroImage
+            anchors.fill: parent
+            source: "insid/insid-sunset.svg"
+            sourceSize.width: 1920
+            sourceSize.height: 1200
+            fillMode: Image.PreserveAspectCrop
+            verticalAlignment: hero.showSun ? Image.AlignVCenter : Image.AlignBottom
+            smooth: true
+            // slow drift, like a camera breathing
+            SequentialAnimation on scale {
+                loops: Animation.Infinite
+                running: hero.visible
+                NumberAnimation { from: 1.0; to: 1.07; duration: 22000; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 1.07; to: 1.0; duration: 22000; easing.type: Easing.InOutSine }
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: "#0d0619"
+            opacity: hero.darken
+        }
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(0.05, 0.02, 0.10, 0.45) }
+                GradientStop { position: 0.35; color: Qt.rgba(0.05, 0.02, 0.10, 0.0) }
+                GradientStop { position: 0.70; color: Qt.rgba(0.05, 0.02, 0.10, 0.25) }
+                GradientStop { position: 1.0; color: "#0d0619" }
+            }
+        }
+    }
+
+    component TopBar: RowLayout {
+        id: bar
+        property bool showAccount: false
+        spacing: 14
+        Image {
+            source: "insid/insid-logo.svg"
+            sourceSize.width: 88
+            sourceSize.height: 88
+            Layout.preferredWidth: 44
+            Layout.preferredHeight: 44
+        }
+        Text {
+            text: "INSID"
+            color: "white"
+            font.family: Qt.fontFamilies().indexOf("Bahnschrift") >= 0 ? "Bahnschrift" : ""
+            font.pixelSize: 28
+            font.weight: Font.Bold
+            font.letterSpacing: 3
+        }
+        Item { Layout.fillWidth: true }
+        Chip {
+            visible: bar.showAccount
+            text: Chiaki.settings.insidEmail
+            Layout.maximumWidth: 320
+        }
+        GhostButton {
+            visible: bar.showAccount
+            text: "Выйти"
+            onClicked: bar.logoutRequested()
+        }
+        signal logoutRequested()
+    }
+
+    // ---------- background ----------
+    Rectangle {
         anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#0d0619" }
+            GradientStop { position: 0.6; color: "#0f0720" }
+            GradientStop { position: 1.0; color: "#1a0b30" }
+        }
+    }
+    Image {
+        visible: view.page === "login"
+        anchors.fill: parent
+        source: "insid/insid-glow.svg"
+        sourceSize.width: 1600
+        sourceSize.height: 1000
+        fillMode: Image.Stretch
+        opacity: 0.9
+    }
+
+    // ---------- login / registration ----------
+    Item {
+        id: loginPage
+        anchors.fill: parent
+        visible: view.page === "login"
+
+        Hero {
+            id: loginHero
+            anchors.left: parent.left
+            anchors.top: parent.top
+            width: view.wide ? parent.width * 0.58 : parent.width
+            height: view.wide ? parent.height : Math.min(260, parent.height * 0.36)
+
+            Rectangle {
+                visible: view.wide
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: parent.width * 0.35
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.rgba(0.05, 0.02, 0.10, 0.0) }
+                    GradientStop { position: 1.0; color: "#0d0619" }
+                }
+            }
+
+            TopBar {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 32
+            }
+
+            ColumnLayout {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: view.wide ? 48 : 28
+                spacing: 14
+                Text {
+                    text: "PS5 без покупки приставки"
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: view.wide ? 50 : 34
+                    font.weight: Font.Bold
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 640
+                }
+                Text {
+                    visible: view.wide
+                    text: "Бронируй час, жми «Играть» — и ты в игре. Прямо со своего компьютера, с клавиатурой и мышью."
+                    color: "#e6dcf7"
+                    font.family: view.bodyFont
+                    font.pixelSize: 19
+                    wrapMode: Text.WordWrap
+                    lineHeight: 1.15
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 560
+                }
+                Flow {
+                    visible: view.wide
+                    spacing: 10
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    Chip { text: "Оплата по часам" }
+                    Chip { text: "Клавиатура и мышь" }
+                    Chip { text: "Без покупки PS5" }
+                }
+            }
+        }
+
+        Glass {
+            id: loginCard
+            width: Math.min(440, parent.width - 48)
+            height: loginColumn.implicitHeight + 72
+            x: view.wide ? loginHero.width + (parent.width - loginHero.width - width) / 2 : (parent.width - width) / 2
+            y: view.wide ? (parent.height - height) / 2 : loginHero.height + 12
+            color: Qt.rgba(0.10, 0.05, 0.18, 0.72)
+
+            ColumnLayout {
+                id: loginColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 36
+                spacing: 14
+
+                Text {
+                    text: view.registerMode ? "Создай аккаунт" : "С возвращением"
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 32
+                    font.weight: Font.Bold
+                }
+                Text {
+                    text: view.registerMode ? "Пара секунд — и можно выбирать время." : "Войди, чтобы бронировать время и играть."
+                    color: "#bfaedf"
+                    font.family: view.bodyFont
+                    font.pixelSize: 16
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                    Layout.bottomMargin: 8
+                }
+                Field {
+                    id: emailField
+                    Layout.fillWidth: true
+                    placeholder: "Почта"
+                    inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
+                    nextItem: passwordField.input
+                    onAccepted: passwordField.input.forceActiveFocus()
+                }
+                Field {
+                    id: passwordField
+                    Layout.fillWidth: true
+                    placeholder: "Пароль"
+                    echoMode: TextInput.Password
+                    nextItem: view.registerMode ? password2Field.input : emailField.input
+                    onAccepted: view.registerMode ? password2Field.input.forceActiveFocus() : view.doAuth()
+                }
+                Field {
+                    id: password2Field
+                    visible: view.registerMode
+                    Layout.fillWidth: true
+                    placeholder: "Пароль ещё раз"
+                    echoMode: TextInput.Password
+                    nextItem: emailField.input
+                    onAccepted: view.doAuth()
+                }
+                PrimaryButton {
+                    big: true
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    text: view.busy ? "Секунду…" : (view.registerMode ? "Создать аккаунт" : "Войти")
+                    enabled: !view.busy
+                    onClicked: view.doAuth()
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 4
+                    text: view.registerMode ? "Уже есть аккаунт? <b>Войти</b>" : "Нет аккаунта? <b>Создать</b>"
+                    textFormat: Text.StyledText
+                    color: "#dccff2"
+                    font.pixelSize: 16
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler {
+                        onTapped: {
+                            view.registerMode = !view.registerMode;
+                            view.toastText = "";
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- home: next game + my games ----------
+    Flickable {
+        id: homePage
+        anchors.fill: parent
+        visible: view.page === "home"
         contentWidth: width
-        contentHeight: content.implicitHeight + 80
+        contentHeight: homeColumn.height + 60
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { }
 
-        ColumnLayout {
-            id: content
-            width: Math.min(flick.width - 48, 920)
-            x: (flick.width - width) / 2
-            y: 32
-            spacing: 16
+        Column {
+            id: homeColumn
+            width: homePage.width
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 14
-                Label {
-                    text: "INSID"
-                    font.pixelSize: 44
-                    font.bold: true
-                    color: Material.accent
-                }
-                Label {
-                    text: "игра на PS5 со своего компьютера"
-                    opacity: 0.7
-                    Layout.alignment: Qt.AlignBottom
-                    Layout.bottomMargin: 8
-                }
-                Item { Layout.fillWidth: true }
-                Label {
-                    visible: view.page !== "login"
-                    text: Chiaki.settings.insidEmail
-                    opacity: 0.7
-                    elide: Text.ElideMiddle
-                    Layout.maximumWidth: 260
-                }
-                Button {
-                    visible: view.page !== "login"
-                    text: "Выйти"
-                    flat: true
-                    onClicked: view.logout()
-                }
-            }
+            Hero {
+                width: parent.width
+                height: Math.max(340, Math.min(470, homePage.height * 0.62))
 
-            Label {
-                visible: text !== ""
-                text: view.errorText
-                color: "#ff7b72"
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-            Label {
-                visible: text !== ""
-                text: view.infoText
-                color: "#5fd38d"
-                wrapMode: Text.WordWrap
-                Layout.fillWidth: true
-            }
-
-            // ----- login / registration -----
-            ColumnLayout {
-                visible: view.page === "login"
-                Layout.alignment: Qt.AlignHCenter
-                Layout.preferredWidth: Math.min(460, content.width)
-                Layout.topMargin: 30
-                spacing: 12
-
-                Label {
-                    text: view.registerMode ? "Регистрация" : "Вход"
-                    font.pixelSize: 30
-                    font.bold: true
-                }
-                TextField {
-                    id: emailField
-                    Layout.fillWidth: true
-                    placeholderText: "Почта"
-                    inputMethodHints: Qt.ImhEmailCharactersOnly | Qt.ImhNoAutoUppercase
-                    text: Chiaki.settings.insidEmail
-                    onAccepted: passwordField.forceActiveFocus()
-                }
-                TextField {
-                    id: passwordField
-                    Layout.fillWidth: true
-                    placeholderText: "Пароль"
-                    echoMode: TextInput.Password
-                    onAccepted: view.registerMode ? password2Field.forceActiveFocus() : view.doAuth()
-                }
-                TextField {
-                    id: password2Field
-                    visible: view.registerMode
-                    Layout.fillWidth: true
-                    placeholderText: "Пароль ещё раз"
-                    echoMode: TextInput.Password
-                    onAccepted: view.doAuth()
-                }
-                Button {
-                    Layout.fillWidth: true
-                    text: view.busy ? "Подождите…" : (view.registerMode ? "Зарегистрироваться" : "Войти")
-                    highlighted: true
-                    enabled: !view.busy
-                    onClicked: view.doAuth()
-                }
-                Button {
-                    Layout.fillWidth: true
-                    flat: true
-                    text: view.registerMode ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться"
-                    onClicked: {
-                        view.registerMode = !view.registerMode;
-                        view.errorText = "";
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: Qt.rgba(0.05, 0.02, 0.10, 0.80) }
+                        GradientStop { position: 0.6; color: Qt.rgba(0.05, 0.02, 0.10, 0.0) }
                     }
                 }
-            }
 
-            // ----- my games -----
-            ColumnLayout {
-                visible: view.page === "home"
-                Layout.fillWidth: true
-                spacing: 12
+                TopBar {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 32
+                    showAccount: true
+                    onLogoutRequested: view.logout()
+                }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Label {
-                        text: "Мои игры"
-                        font.pixelSize: 30
-                        font.bold: true
+                ColumnLayout {
+                    id: heroText
+                    readonly property var next: view.nextBooking()
+                    readonly property bool live: next !== null && view.nowTs >= next.start
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.leftMargin: view.wide ? 56 : 32
+                    anchors.bottomMargin: 34
+                    width: Math.min(parent.width - 64, 700)
+                    spacing: 10
+
+                    Chip {
+                        text: heroText.live ? "● ИДЁТ СЕЙЧАС" : (heroText.next ? "СЛЕДУЮЩАЯ ИГРА" : "ИГРАЙ НА PS5")
+                        textColor: heroText.live ? "#41e6ff" : "#ffd08a"
+                        color: heroText.live ? Qt.rgba(0.25, 0.9, 1.0, 0.14) : Qt.rgba(1, 0.6, 0.3, 0.14)
+                        border.color: heroText.live ? Qt.rgba(0.25, 0.9, 1.0, 0.35) : Qt.rgba(1, 0.7, 0.4, 0.35)
                     }
-                    Item { Layout.fillWidth: true }
-                    Button {
+                    Text {
+                        text: heroText.live ? "Твоя игра уже идёт"
+                              : (heroText.next ? view.shortDay(view.dayKey(heroText.next.start)) + ", " + view.fmtTime(heroText.next.start)
+                                               : "Закат. Вечер. Твоя PS5.")
+                        color: "white"
+                        font.family: view.headFont
+                        font.pixelSize: view.wide ? 52 : 38
+                        font.weight: Font.Bold
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                    Text {
+                        text: heroText.live ? "Осталось " + view.fmtDuration(heroText.next.end - view.nowTs) + " · до " + view.fmtTime(heroText.next.end)
+                              : (heroText.next ? "Через " + view.fmtDuration(heroText.next.start - view.nowTs) + " · " + view.hoursText(view.bookingHours(heroText.next))
+                                               : "Выбери день и час — и играй со своего компьютера. Без покупки приставки.")
+                        color: "#e6dcf7"
+                        font.family: view.bodyFont
+                        font.pixelSize: 19
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                    PrimaryButton {
+                        big: true
+                        Layout.topMargin: 10
                         text: "Забронировать время"
-                        highlighted: true
                         onClicked: view.openSchedule()
                     }
                 }
+            }
 
-                Label {
+            Column {
+                id: homeList
+                width: Math.min(1100, parent.width - (view.wide ? 112 : 48))
+                x: (parent.width - width) / 2
+                spacing: 14
+                topPadding: 10
+
+                Text {
+                    text: "Мои игры"
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 30
+                    font.weight: Font.Bold
+                }
+
+                Glass {
                     visible: view.bookings.length === 0
-                    text: view.busy ? "Загружаю…" : "Брони пока нет. Нажмите «Забронировать время», выберите день и часы."
-                    opacity: 0.7
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
+                    width: homeList.width
+                    height: 96
+                    Text {
+                        anchors.fill: parent
+                        anchors.margins: 28
+                        verticalAlignment: Text.AlignVCenter
+                        text: view.busy ? "Загружаю…" : "Пока пусто. Забронируй первый час — это пара кликов."
+                        color: "#bfaedf"
+                        font.pixelSize: 18
+                        wrapMode: Text.WordWrap
+                    }
                 }
 
                 Repeater {
                     model: view.bookings
-                    delegate: Frame {
+                    delegate: Glass {
+                        id: card
                         required property var modelData
-                        Layout.fillWidth: true
+                        readonly property bool live: view.nowTs >= modelData.start
+                        width: homeList.width
+                        height: 104
+                        border.color: live ? Qt.rgba(0.25, 0.9, 1.0, 0.45) : Qt.rgba(1, 1, 1, 0.10)
+
                         RowLayout {
-                            width: parent.width
-                            spacing: 16
+                            anchors.fill: parent
+                            anchors.leftMargin: 20
+                            anchors.rightMargin: 26
+                            spacing: 20
+
+                            Rectangle {
+                                Layout.preferredWidth: 68
+                                Layout.preferredHeight: 68
+                                radius: 20
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: "#ff3d7f" }
+                                    GradientStop { position: 1.0; color: "#ff8a3d" }
+                                }
+                                Column {
+                                    anchors.centerIn: parent
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: new Date(card.modelData.start * 1000).getDate()
+                                        color: "white"
+                                        font.family: view.headFont
+                                        font.pixelSize: 28
+                                        font.weight: Font.Bold
+                                    }
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: new Date(card.modelData.start * 1000).toLocaleDateString(Qt.locale("ru_RU"), "MMM")
+                                        color: "white"
+                                        font.pixelSize: 13
+                                        opacity: 0.9
+                                    }
+                                }
+                            }
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 4
-                                Label {
-                                    text: view.bookingTitle(modelData)
-                                    font.bold: true
-                                    wrapMode: Text.WordWrap
+                                spacing: 6
+                                Text {
+                                    text: view.weekdayShort(view.dayKey(card.modelData.start)) + " · "
+                                          + view.fmtTime(card.modelData.start) + "–" + view.fmtTime(card.modelData.end)
+                                    color: "white"
+                                    font.family: view.headFont
+                                    font.pixelSize: 22
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
-                                Label {
-                                    text: view.bookingStatus(modelData)
-                                    color: view.nowTs >= modelData.start ? "#5fd38d" : Material.foreground
-                                    opacity: view.nowTs >= modelData.start ? 1.0 : 0.7
+                                Chip {
+                                    text: card.live ? "● идёт сейчас · осталось " + view.fmtDuration(card.modelData.end - view.nowTs)
+                                                    : "через " + view.fmtDuration(card.modelData.start - view.nowTs) + " · " + view.hoursText(view.bookingHours(card.modelData))
+                                    textColor: card.live ? "#41e6ff" : "#dccff2"
+                                    color: card.live ? Qt.rgba(0.25, 0.9, 1.0, 0.12) : Qt.rgba(1, 1, 1, 0.07)
                                 }
                             }
-                            Label {
-                                text: modelData.price + "\u00a0₽"
-                                opacity: 0.7
+                            Text {
+                                text: card.modelData.price + " ₽"
+                                color: "white"
+                                font.family: view.headFont
+                                font.pixelSize: 22
+                                font.weight: Font.DemiBold
                             }
                         }
                     }
-                }
-            }
-
-            // ----- schedule -----
-            ColumnLayout {
-                visible: view.page === "schedule"
-                Layout.fillWidth: true
-                spacing: 14
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Button {
-                        text: "← Назад"
-                        flat: true
-                        onClicked: {
-                            view.page = "home";
-                            view.errorText = "";
-                            view.refreshMe();
-                        }
-                    }
-                    Label {
-                        text: "Выберите время"
-                        font.pixelSize: 30
-                        font.bold: true
-                    }
-                }
-
-                Label {
-                    text: "Нажмите на час начала. Нужно больше часа — нажмите ещё и на последний час."
-                          + (view.pricePerHour ? " Цена часа: " + view.pricePerHour + "\u00a0₽." : "")
-                    opacity: 0.7
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
-                }
-
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Repeater {
-                        model: view.dayList()
-                        delegate: Button {
-                            required property string modelData
-                            text: view.dayLabel(modelData)
-                            font.capitalization: Font.MixedCase
-                            highlighted: modelData === view.selectedDay
-                            onClicked: {
-                                view.selectedDay = modelData;
-                                view.selectedIndex = -1;
-                            }
-                        }
-                    }
-                }
-
-                GridLayout {
-                    id: hoursGrid
-                    Layout.fillWidth: true
-                    columns: Math.max(3, Math.floor(width / 140))
-                    rowSpacing: 4
-                    columnSpacing: 8
-                    Repeater {
-                        model: view.dayIndexes(view.selectedDay)
-                        delegate: Button {
-                            required property int modelData
-                            readonly property var slot: view.slots[modelData]
-                            readonly property bool partial: slot.start < view.nowTs
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: (hoursGrid.width - (hoursGrid.columns - 1) * hoursGrid.columnSpacing) / hoursGrid.columns
-                            Layout.preferredHeight: 76
-                            enabled: slot.free && !view.busy
-                            highlighted: view.inSelection(modelData)
-                            font.capitalization: Font.MixedCase
-                            text: (partial ? "сейчас" : view.fmtTime(slot.start)) + "\n" + (slot.free ? slot.price + "\u00a0₽" : "занято")
-                            onClicked: view.selectSlot(modelData)
-                        }
-                    }
-                }
-
-                Label {
-                    visible: view.slots.length > 0 && view.dayIndexes(view.selectedDay).length === 0
-                    text: "На этот день свободного времени нет."
-                    opacity: 0.7
-                }
-
-                Frame {
-                    visible: view.selectedIndex >= 0
-                    Layout.fillWidth: true
-                    RowLayout {
-                        width: parent.width
-                        spacing: 16
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 4
-                            Label {
-                                text: view.selectionText()
-                                font.bold: true
-                                wrapMode: Text.WordWrap
-                                Layout.fillWidth: true
-                            }
-                            Label {
-                                text: "Время идёт с начала брони, даже если вы зайдёте позже."
-                                opacity: 0.7
-                                wrapMode: Text.WordWrap
-                                Layout.fillWidth: true
-                            }
-                        }
-                        Label {
-                            text: view.totalPrice() + "\u00a0₽"
-                            font.pixelSize: 28
-                            font.bold: true
-                        }
-                        Button {
-                            text: "Забронировать"
-                            highlighted: true
-                            enabled: !view.busy
-                            onClicked: view.book()
-                        }
-                    }
-                }
-            }
-
-            Label {
-                visible: view.consoleKeys !== "" && view.page !== "schedule"
-                Layout.topMargin: 30
-                text: "<a href=\"copy\">Для администратора: скопировать ключи приставки</a>"
-                textFormat: Text.StyledText
-                linkColor: Material.accent
-                opacity: 0.6
-                font.pixelSize: 15
-                onLinkActivated: {
-                    Chiaki.copyText(view.consoleKeys);
-                    view.errorText = "";
-                    view.infoText = "Ключи приставки скопированы. Откройте админку, раздел «Приставки», вставьте их в поле «Ключи подключения» и нажмите «Сохранить».";
                 }
             }
         }
+    }
+
+    // ---------- schedule ----------
+    Item {
+        id: schedulePage
+        anchors.fill: parent
+        visible: view.page === "schedule"
+
+        Flickable {
+            id: scheduleFlick
+            anchors.fill: parent
+            contentWidth: width
+            contentHeight: scheduleColumn.height + 150
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { }
+
+            Column {
+                id: scheduleColumn
+                width: scheduleFlick.width
+
+                Hero {
+                    width: parent.width
+                    height: 216
+                    darken: 0.35
+                    showSun: true
+
+                    TopBar {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 32
+                        showAccount: true
+                        onLogoutRequested: view.logout()
+                    }
+                    ColumnLayout {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.leftMargin: view.wide ? 56 : 32
+                        anchors.rightMargin: 32
+                        anchors.bottomMargin: 18
+                        spacing: 6
+                        RowLayout {
+                            spacing: 16
+                            GhostButton {
+                                text: "← Назад"
+                                onClicked: {
+                                    view.page = "home";
+                                    view.refreshMe();
+                                }
+                            }
+                            Text {
+                                text: "Выбери время"
+                                color: "white"
+                                font.family: view.headFont
+                                font.pixelSize: 40
+                                font.weight: Font.Bold
+                            }
+                        }
+                        Text {
+                            text: "Нажми на час начала, потом — на последний час."
+                                  + (view.pricePerHour ? "  Час — " + view.pricePerHour + " ₽." : "")
+                            color: "#e6dcf7"
+                            font.pixelSize: 17
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                    }
+                }
+
+                Column {
+                    id: scheduleBody
+                    width: Math.min(1100, parent.width - (view.wide ? 112 : 48))
+                    x: (parent.width - width) / 2
+                    spacing: 18
+                    topPadding: 8
+
+                    Flow {
+                        width: scheduleBody.width
+                        spacing: 10
+                        Repeater {
+                            model: view.dayList()
+                            delegate: AbstractButton {
+                                id: dayChip
+                                required property string modelData
+                                readonly property bool chosen: modelData === view.selectedDay
+                                implicitWidth: Math.max(104, dayDate.implicitWidth + 36)
+                                implicitHeight: 66
+                                hoverEnabled: true
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                onClicked: {
+                                    view.selectedDay = modelData;
+                                    view.selectedIndex = -1;
+                                }
+                                background: Item {
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 20
+                                        color: dayChip.hovered ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+                                        border.width: 1
+                                        border.color: Qt.rgba(1, 1, 1, 0.12)
+                                    }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 20
+                                        opacity: dayChip.chosen ? 1 : 0
+                                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                                        gradient: Gradient {
+                                            orientation: Gradient.Horizontal
+                                            GradientStop { position: 0.0; color: "#ff3d7f" }
+                                            GradientStop { position: 1.0; color: "#ff8a3d" }
+                                        }
+                                    }
+                                }
+                                contentItem: Column {
+                                    spacing: 2
+                                    topPadding: 10
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: view.weekdayShort(dayChip.modelData)
+                                        color: dayChip.chosen ? "white" : "#bfaedf"
+                                        font.pixelSize: 13
+                                        font.weight: Font.Medium
+                                    }
+                                    Text {
+                                        id: dayDate
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: view.dateShort(dayChip.modelData)
+                                        color: "white"
+                                        font.family: view.headFont
+                                        font.pixelSize: 19
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Grid {
+                        id: hoursGrid
+                        width: scheduleBody.width
+                        columns: Math.max(3, Math.min(8, Math.floor(width / 140)))
+                        rowSpacing: 10
+                        columnSpacing: 10
+                        readonly property real tileWidth: (width - (columns - 1) * columnSpacing) / columns
+                        Repeater {
+                            model: view.dayIndexes(view.selectedDay)
+                            delegate: AbstractButton {
+                                id: tile
+                                required property int modelData
+                                readonly property var slot: view.slots[modelData]
+                                readonly property bool partial: slot.start < view.nowTs
+                                readonly property bool chosen: view.inSelection(modelData)
+                                width: hoursGrid.tileWidth
+                                height: 72
+                                enabled: slot.free && !view.busy
+                                hoverEnabled: true
+                                HoverHandler { cursorShape: tile.slot.free ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                onClicked: view.selectSlot(modelData)
+                                background: Item {
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 20
+                                        color: !tile.slot.free ? Qt.rgba(1, 1, 1, 0.025)
+                                                               : (tile.hovered ? Qt.rgba(1, 1, 1, 0.13) : Qt.rgba(1, 1, 1, 0.065))
+                                        border.width: 1
+                                        border.color: Qt.rgba(1, 1, 1, tile.slot.free ? 0.12 : 0.05)
+                                    }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 20
+                                        opacity: tile.chosen ? 1 : 0
+                                        Behavior on opacity { NumberAnimation { duration: 140 } }
+                                        gradient: Gradient {
+                                            orientation: Gradient.Horizontal
+                                            GradientStop { position: 0.0; color: "#ff3d7f" }
+                                            GradientStop { position: 1.0; color: "#ff8a3d" }
+                                        }
+                                    }
+                                }
+                                contentItem: Column {
+                                    spacing: 2
+                                    topPadding: 11
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: tile.partial ? "сейчас" : view.fmtTime(tile.slot.start)
+                                        color: tile.slot.free ? "white" : "#6d5a8e"
+                                        font.family: view.headFont
+                                        font.pixelSize: 22
+                                        font.weight: Font.DemiBold
+                                    }
+                                    Text {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: tile.slot.free ? tile.slot.price + " ₽" : "занято"
+                                        color: tile.chosen ? "white" : (tile.slot.free ? "#bfaedf" : "#5f4e7e")
+                                        font.pixelSize: 14
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: view.slots.length > 0 && view.dayIndexes(view.selectedDay).length === 0
+                        text: "На этот день свободного времени нет."
+                        color: "#bfaedf"
+                        font.pixelSize: 17
+                    }
+
+                    Row {
+                        spacing: 22
+                        Repeater {
+                            model: [
+                                { label: "свободно", kind: 0 },
+                                { label: "выбрано", kind: 1 },
+                                { label: "занято", kind: 2 }
+                            ]
+                            delegate: Row {
+                                required property var modelData
+                                spacing: 8
+                                Rectangle {
+                                    width: 18
+                                    height: 18
+                                    radius: 6
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: modelData.kind === 1 ? "#ff5c6a" : Qt.rgba(1, 1, 1, modelData.kind === 0 ? 0.12 : 0.04)
+                                    border.width: 1
+                                    border.color: Qt.rgba(1, 1, 1, 0.14)
+                                }
+                                Text {
+                                    text: modelData.label
+                                    color: "#bfaedf"
+                                    font.pixelSize: 14
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // selection summary, docked at the bottom
+        Glass {
+            id: summaryBar
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(1100, parent.width - 48)
+            height: 92
+            y: view.selectedIndex >= 0 ? parent.height - height - 24 : parent.height + 10
+            Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            color: Qt.rgba(0.11, 0.05, 0.20, 0.92)
+            border.color: Qt.rgba(1, 0.45, 0.6, 0.35)
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 28
+                anchors.rightMargin: 20
+                spacing: 20
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Text {
+                        text: view.selectionTitle()
+                        color: "white"
+                        font.family: view.headFont
+                        font.pixelSize: 21
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                    Text {
+                        text: view.hoursText(view.selectedHours) + " · время идёт с начала брони"
+                        color: "#bfaedf"
+                        font.pixelSize: 15
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                }
+                Text {
+                    text: view.totalPrice() + " ₽"
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 30
+                    font.weight: Font.Bold
+                }
+                PrimaryButton {
+                    text: view.busy ? "Секунду…" : "Забронировать"
+                    enabled: !view.busy
+                    onClicked: view.book()
+                }
+            }
+        }
+    }
+
+    // ---------- toast ----------
+    Rectangle {
+        id: toastBox
+        z: 100
+        readonly property bool shown: view.toastText !== ""
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(toastLabel.implicitWidth + 56, parent.width - 48)
+        height: toastLabel.implicitHeight + 28
+        y: shown ? 22 : -height - 20
+        opacity: shown ? 1 : 0
+        Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        radius: Math.min(height / 2, 26)
+        color: view.toastError ? "#3b0f26" : "#0f2d2a"
+        border.width: 1
+        border.color: view.toastError ? "#ff5c8a" : "#3df0b0"
+        Text {
+            id: toastLabel
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, view.width - 104)
+            text: view.toastText
+            color: "white"
+            font.pixelSize: 16
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+        }
+        TapHandler { onTapped: view.toastText = "" }
     }
 }
