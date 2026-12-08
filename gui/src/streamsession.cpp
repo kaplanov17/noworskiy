@@ -3,6 +3,7 @@
 #include <streamsession.h>
 #include <settings.h>
 #include <controllermanager.h>
+#include <insidinput.h>
 
 #include <chiaki/base64.h>
 #include <chiaki/streamconnection.h>
@@ -514,6 +515,11 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 
 	chiaki_controller_state_set_idle(&keyboard_state);
 	chiaki_controller_state_set_idle(&touch_state);
+	if(connect_info.settings && connect_info.settings->GetInsidKbmEnabled())
+	{
+		insid_input = new InsidInput(connect_info.settings, this);
+		connect(insid_input, &InsidInput::StateChanged, this, &StreamSession::SendFeedbackState);
+	}
 	touch_tracker=QMap<int, uint8_t>();
 	mouse_touch_id=-1;
 	dpad_touch_id =-1;
@@ -900,6 +906,11 @@ void StreamSession::GoHome()
 
 void StreamSession::HandleMousePressEvent(QMouseEvent *event)
 {
+	if(insid_input)
+	{
+		insid_input->HandleMouseButton(event->button(), true);
+		return;
+	}
 	if(!mouse_touch_enabled)
 		return;
 	// left button for touchpad gestures, others => touchpad click
@@ -910,6 +921,11 @@ void StreamSession::HandleMousePressEvent(QMouseEvent *event)
 
 void StreamSession::HandleMouseReleaseEvent(QMouseEvent *event)
 {
+	if(insid_input)
+	{
+		insid_input->HandleMouseButton(event->button(), false);
+		return;
+	}
 	if(!mouse_touch_enabled)
 		return;
 	// left button => end of touchpad gesture
@@ -927,6 +943,8 @@ void StreamSession::HandleMouseReleaseEvent(QMouseEvent *event)
 
 void StreamSession::HandleMouseMoveEvent(QMouseEvent *event, qreal width, qreal height)
 {
+	if(insid_input)
+		return; // INSID mode: movement arrives through HandleMouseDelta
 	if(!mouse_touch_enabled)
 		return;
 	// left button with move => touchpad gesture, otherwise ignore
@@ -945,8 +963,27 @@ void StreamSession::HandleMouseMoveEvent(QMouseEvent *event, qreal width, qreal 
 	SendFeedbackState();
 }
 
+void StreamSession::HandleMouseDelta(double dx, double dy)
+{
+	if(insid_input)
+		insid_input->HandleMouseDelta(dx, dy);
+}
+
+void StreamSession::InsidReleaseAll()
+{
+	if(!insid_input)
+		return;
+	insid_input->ReleaseAll();
+	SendFeedbackState();
+}
+
 void StreamSession::HandleKeyboardEvent(QKeyEvent *event)
 {
+	if(insid_input)
+	{
+		insid_input->HandleKey(event);
+		return;
+	}
 	if(!keyboard_controller_enabled)
 		return;
 	if(key_map.contains(Qt::Key(event->key())) == false)
@@ -1284,6 +1321,11 @@ void StreamSession::DpadSendFeedbackState()
 	chiaki_controller_state_or(&state, &state, &sdeck_state);
 #endif
 	chiaki_controller_state_or(&state, &state, &keyboard_state);
+	if(insid_input)
+	{
+		ChiakiControllerState insid_state = insid_input->State();
+		chiaki_controller_state_or(&state, &state, &insid_state);
+	}
 	chiaki_controller_state_or(&state, &state, &touch_state);
 
 	if(input_block)
@@ -1295,6 +1337,8 @@ void StreamSession::DpadSendFeedbackState()
 		{
 			chiaki_controller_state_set_idle(&state);
 			chiaki_controller_state_set_idle(&keyboard_state);
+			if(insid_input)
+				insid_input->ReleaseAll();
 		}
 	}
 	if((dpad_touch_shortcut1 || dpad_touch_shortcut2 || dpad_touch_shortcut3 || dpad_touch_shortcut4) && (!dpad_touch_shortcut1 || (state.buttons & dpad_touch_shortcut1)) && (!dpad_touch_shortcut2 || (state.buttons & dpad_touch_shortcut2)) && (!dpad_touch_shortcut3 || (state.buttons & dpad_touch_shortcut3)) && (!dpad_touch_shortcut4 || (state.buttons & dpad_touch_shortcut4)))
@@ -1340,6 +1384,11 @@ void StreamSession::SendFeedbackState()
 	chiaki_controller_state_or(&state, &state, &sdeck_state);
 #endif
 	chiaki_controller_state_or(&state, &state, &keyboard_state);
+	if(insid_input)
+	{
+		ChiakiControllerState insid_state = insid_input->State();
+		chiaki_controller_state_or(&state, &state, &insid_state);
+	}
 	chiaki_controller_state_or(&state, &state, &touch_state);
 
 	if(input_block)
@@ -1351,6 +1400,8 @@ void StreamSession::SendFeedbackState()
 		{
 			chiaki_controller_state_set_idle(&state);
 			chiaki_controller_state_set_idle(&keyboard_state);
+			if(insid_input)
+				insid_input->ReleaseAll();
 		}
 	}
 	if((dpad_touch_shortcut1 || dpad_touch_shortcut2 || dpad_touch_shortcut3 || dpad_touch_shortcut4) && (!dpad_touch_shortcut1 || (state.buttons & dpad_touch_shortcut1)) && (!dpad_touch_shortcut2 || (state.buttons & dpad_touch_shortcut2)) && (!dpad_touch_shortcut3 || (state.buttons & dpad_touch_shortcut3)) && (!dpad_touch_shortcut4 || (state.buttons & dpad_touch_shortcut4)))

@@ -50,6 +50,7 @@
 
 class QKeyEvent;
 class Settings;
+class InsidInput;
 
 class ChiakiException: public Exception
 {
@@ -220,6 +221,7 @@ class StreamSession : public QObject
 		bool rumble_haptics_on;
 		float PS_TOUCHPAD_MAX_X, PS_TOUCHPAD_MAX_Y;
 		ChiakiControllerState keyboard_state;
+		InsidInput *insid_input = nullptr;
 		ChiakiControllerState touch_state;
 		QMap<int, uint8_t> touch_tracker;
 		int8_t mouse_touch_id;
@@ -371,6 +373,10 @@ class StreamSession : public QObject
 		void HandleMouseReleaseEvent(QMouseEvent *event);
 		void HandleMousePressEvent(QMouseEvent *event);
 		void HandleMouseMoveEvent(QMouseEvent *event, qreal width, qreal height);
+		// INSID keyboard + mouse mode
+		bool InsidMouseMode() const { return insid_input != nullptr; }
+		void HandleMouseDelta(double dx, double dy);
+		void InsidReleaseAll();
 #if CHIAKI_GUI_ENABLE_SPEEX
 		bool ProcessMicFrame(int16_t *echo_buf);
 #endif

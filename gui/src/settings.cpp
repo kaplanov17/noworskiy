@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
 #include <settings.h>
+#include <algorithm>
 #include <SDL.h>
 #include <QFile>
 #include <QFileInfo>
@@ -994,6 +995,41 @@ bool Settings::GetMouseTouchEnabled() const
 void Settings::SetMouseTouchEnabled(bool enabled)
 {
 	settings.setValue("settings/mouse_touch_enabled", enabled);
+}
+
+bool Settings::GetInsidKbmEnabled() const
+{
+	return settings.value("insid/kbm_enabled", true).toBool();
+}
+
+void Settings::SetInsidKbmEnabled(bool enabled)
+{
+	settings.setValue("insid/kbm_enabled", enabled);
+}
+
+double Settings::GetInsidMouseSensitivity() const
+{
+	return std::clamp(settings.value("insid/mouse_sensitivity", 1.0).toDouble(), 0.1, 10.0);
+}
+
+void Settings::SetInsidMouseSensitivity(double value)
+{
+	settings.setValue("insid/mouse_sensitivity", value);
+}
+
+double Settings::GetInsidMouseAntiDeadzone() const
+{
+	return std::clamp(settings.value("insid/mouse_anti_deadzone", 0.15).toDouble(), 0.0, 0.6);
+}
+
+double Settings::GetInsidMouseCurve() const
+{
+	return std::clamp(settings.value("insid/mouse_curve", 0.75).toDouble(), 0.2, 2.0);
+}
+
+bool Settings::GetInsidInvertY() const
+{
+	return settings.value("insid/invert_y", false).toBool();
 }
 
 

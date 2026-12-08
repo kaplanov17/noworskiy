@@ -26,6 +26,10 @@ set(SOURCE_FILES
 	src/discoverymanager.cpp
 	include/streamsession.h
 	src/streamsession.cpp
+	include/insidinput.h
+	src/insidinput.cpp
+	include/insidrawmouse.h
+	src/insidrawmouse.cpp
 	include/sessionlog.h
 	src/sessionlog.cpp
 	include/settings.h

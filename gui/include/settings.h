@@ -443,6 +443,15 @@ class Settings : public QObject
 		bool GetMouseTouchEnabled() const;
 		void SetMouseTouchEnabled(bool enabled);
 
+		// INSID keyboard + mouse mode
+		bool GetInsidKbmEnabled() const;
+		void SetInsidKbmEnabled(bool enabled);
+		double GetInsidMouseSensitivity() const;
+		void SetInsidMouseSensitivity(double value);
+		double GetInsidMouseAntiDeadzone() const;
+		double GetInsidMouseCurve() const;
+		bool GetInsidInvertY() const;
+
 		bool GetDpadTouchEnabled() const;
 		void SetDpadTouchEnabled(bool enabled);
 

@@ -1,0 +1,339 @@
+// INSID: keyboard + mouse to PS5 controller translation.
+
+#include <insidinput.h>
+#include <settings.h>
+
+#include <QKeyEvent>
+#include <QDebug>
+
+#include <cmath>
+#include <algorithm>
+
+namespace
+{
+
+enum Action
+{
+	ActButton,
+	ActL2,
+	ActR2,
+	ActLeftUp,
+	ActLeftDown,
+	ActLeftLeft,
+	ActLeftRight
+};
+
+struct Binding
+{
+	int key;
+	Action action;
+	uint32_t button;
+};
+
+constexpr int MOUSE_LEFT = 0x7f100001;
+constexpr int MOUSE_RIGHT = 0x7f100002;
+constexpr int MOUSE_MIDDLE = 0x7f100003;
+constexpr int MOUSE_BACK = 0x7f100004;
+constexpr int MOUSE_FORWARD = 0x7f100005;
+
+// On foot. Close to the GTA V PC controls, translated to the PS5 pad.
+const Binding foot_layout[] = {
+	{Qt::Key_W,          ActLeftUp,    0},
+	{Qt::Key_S,          ActLeftDown,  0},
+	{Qt::Key_A,          ActLeftLeft,  0},
+	{Qt::Key_D,          ActLeftRight, 0},
+	{MOUSE_LEFT,         ActR2,        0},                                 // shoot
+	{MOUSE_RIGHT,        ActL2,        0},                                 // aim
+	{MOUSE_MIDDLE,       ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},
+	{Qt::Key_Shift,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // sprint
+	{Qt::Key_Space,      ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // jump
+	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // melee
+	{Qt::Key_R,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // reload
+	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // enter / exit vehicle
+	{Qt::Key_Q,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // cover
+	{Qt::Key_CapsLock,   ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // weapon wheel
+	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // crouch / stealth
+	{Qt::Key_X,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},       // look back
+	{Qt::Key_V,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // camera
+	{Qt::Key_M,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // interaction menu (hold)
+	{Qt::Key_Escape,     ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},  // pause
+	{Qt::Key_P,          ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},
+	{Qt::Key_Up,         ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_UP},  // phone
+	{Qt::Key_Down,       ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN},
+	{Qt::Key_Left,       ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT},
+	{Qt::Key_Right,      ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT},
+	{Qt::Key_Return,     ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // menus: OK
+	{Qt::Key_Enter,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},
+	{Qt::Key_Backspace,  ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // menus: back
+	{Qt::Key_QuoteLeft,  ActButton,    CHIAKI_CONTROLLER_BUTTON_PS},       // ` key (Ё)
+	{MOUSE_BACK,         ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT},
+	{MOUSE_FORWARD,      ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT},
+};
+
+// Driving layer (toggled with Ctrl). Keys not listed here keep their on-foot meaning.
+const Binding driving_layout[] = {
+	{Qt::Key_W,          ActR2,        0},                                 // gas
+	{Qt::Key_S,          ActL2,        0},                                 // brake / reverse
+	{Qt::Key_A,          ActLeftLeft,  0},
+	{Qt::Key_D,          ActLeftRight, 0},
+	{Qt::Key_Space,      ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // handbrake
+	{MOUSE_LEFT,         ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // shoot from the car
+	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // exit vehicle
+	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // horn
+};
+
+const Binding *FindBinding(const Binding *layout, size_t count, int key)
+{
+	for(size_t i = 0; i < count; i++)
+		if(layout[i].key == key)
+			return &layout[i];
+	return nullptr;
+}
+
+// Russian (ЙЦУКЕН) letters -> the latin key in the same place.
+int CyrillicToLatin(int key)
+{
+	struct Pair { char16_t cyr; int latin; };
+	static const Pair pairs[] = {
+		{0x0419, Qt::Key_Q}, {0x0426, Qt::Key_W}, {0x0423, Qt::Key_E}, {0x041A, Qt::Key_R},
+		{0x0415, Qt::Key_T}, {0x041D, Qt::Key_Y}, {0x0413, Qt::Key_U}, {0x0428, Qt::Key_I},
+		{0x0429, Qt::Key_O}, {0x0417, Qt::Key_P}, {0x0425, Qt::Key_BracketLeft}, {0x042A, Qt::Key_BracketRight},
+		{0x0424, Qt::Key_A}, {0x042B, Qt::Key_S}, {0x0412, Qt::Key_D}, {0x0410, Qt::Key_F},
+		{0x041F, Qt::Key_G}, {0x0420, Qt::Key_H}, {0x041E, Qt::Key_J}, {0x041B, Qt::Key_K},
+		{0x0414, Qt::Key_L}, {0x0416, Qt::Key_Semicolon}, {0x042D, Qt::Key_Apostrophe},
+		{0x042F, Qt::Key_Z}, {0x0427, Qt::Key_X}, {0x0421, Qt::Key_C}, {0x041C, Qt::Key_V},
+		{0x0418, Qt::Key_B}, {0x0422, Qt::Key_N}, {0x042C, Qt::Key_M}, {0x0411, Qt::Key_Comma},
+		{0x042E, Qt::Key_Period}, {0x0401, Qt::Key_QuoteLeft},
+	};
+	if(key < 0x0400 || key > 0x045F)
+		return key;
+	const char16_t upper = QChar(static_cast<char16_t>(key)).toUpper().unicode();
+	for(const auto &p : pairs)
+		if(p.cyr == upper)
+			return p.latin;
+	return key;
+}
+
+}
+
+InsidInput::InsidInput(Settings *settings, QObject *parent)
+	: QObject(parent),
+	settings(settings)
+{
+	sensitivity = settings->GetInsidMouseSensitivity();
+	anti_deadzone = settings->GetInsidMouseAntiDeadzone();
+	curve = settings->GetInsidMouseCurve();
+	invert_y = settings->GetInsidInvertY();
+	chiaki_controller_state_set_idle(&state);
+
+	tick_timer = new QTimer(this);
+	tick_timer->setTimerType(Qt::PreciseTimer);
+	tick_timer->setInterval(4);
+	connect(tick_timer, &QTimer::timeout, this, &InsidInput::Tick);
+
+	qInfo() << "INSID input: sensitivity" << sensitivity << "anti-deadzone" << anti_deadzone << "curve" << curve;
+}
+
+int InsidInput::PhysicalKey(QKeyEvent *event)
+{
+#ifdef Q_OS_WIN
+	// Windows virtual key codes do not depend on the keyboard language for letters and digits.
+	const quint32 vk = event->nativeVirtualKey();
+	if((vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z'))
+		return static_cast<int>(vk); // Qt::Key_0.. and Qt::Key_A.. use the same codes
+	switch(vk)
+	{
+		case 0xC0: return Qt::Key_QuoteLeft;    // ` / Ё
+		case 0x14: return Qt::Key_CapsLock;
+		case 0xBA: return Qt::Key_Semicolon;
+		case 0xDE: return Qt::Key_Apostrophe;
+		case 0xDB: return Qt::Key_BracketLeft;
+		case 0xDD: return Qt::Key_BracketRight;
+		case 0xBC: return Qt::Key_Comma;
+		case 0xBE: return Qt::Key_Period;
+		default: break;
+	}
+#endif
+	return CyrillicToLatin(event->key());
+}
+
+bool InsidInput::HandleKey(QKeyEvent *event)
+{
+	const bool press = event->type() == QEvent::KeyPress;
+	const int key = PhysicalKey(event);
+
+	if(key == Qt::Key_F9 || key == Qt::Key_F10)
+	{
+		if(press && !event->isAutoRepeat())
+			ChangeSensitivity(key == Qt::Key_F10 ? 1.1 : 1.0 / 1.1);
+		return true;
+	}
+
+	if(event->isAutoRepeat())
+		return true;
+
+	if(key == Qt::Key_Control)
+	{
+		// Ctrl pressed and released alone toggles the driving layer.
+		// Ctrl used together with another key (a shortcut) does not.
+		if(press)
+		{
+			ctrl_down = true;
+			ctrl_used = false;
+		}
+		else if(ctrl_down)
+		{
+			ctrl_down = false;
+			if(!ctrl_used)
+			{
+				driving = !driving;
+				qInfo() << "INSID input: driving mode" << (driving ? "on" : "off");
+				emit DrivingModeChanged(driving);
+				Rebuild();
+			}
+		}
+		return true;
+	}
+	if(press && ctrl_down)
+		ctrl_used = true;
+
+	if(press)
+		held.insert(key);
+	else
+		held.remove(key);
+	Rebuild();
+	return true;
+}
+
+void InsidInput::HandleMouseButton(Qt::MouseButton button, bool pressed)
+{
+	int key;
+	switch(button)
+	{
+		case Qt::LeftButton: key = MOUSE_LEFT; break;
+		case Qt::RightButton: key = MOUSE_RIGHT; break;
+		case Qt::MiddleButton: key = MOUSE_MIDDLE; break;
+		case Qt::BackButton: key = MOUSE_BACK; break;
+		case Qt::ForwardButton: key = MOUSE_FORWARD; break;
+		default: return;
+	}
+	if(pressed)
+		held.insert(key);
+	else
+		held.remove(key);
+	Rebuild();
+}
+
+void InsidInput::HandleMouseDelta(double dx, double dy)
+{
+	acc_dx += dx;
+	acc_dy += invert_y ? -dy : dy;
+	if(!tick_timer->isActive())
+	{
+		tick_clock.start();
+		tick_timer->start();
+	}
+}
+
+void InsidInput::ReleaseAll()
+{
+	held.clear();
+	ctrl_down = false;
+	ctrl_used = false;
+	acc_dx = acc_dy = 0.0;
+	vel_x = vel_y = 0.0;
+	stick_x = stick_y = 0;
+	tick_timer->stop();
+	chiaki_controller_state_set_idle(&state);
+}
+
+void InsidInput::Rebuild()
+{
+	ChiakiControllerState s;
+	chiaki_controller_state_set_idle(&s);
+	bool up = false, down = false, left = false, right = false;
+
+	for(int key : held)
+	{
+		const Binding *b = nullptr;
+		if(driving)
+			b = FindBinding(driving_layout, sizeof(driving_layout) / sizeof(driving_layout[0]), key);
+		if(!b)
+			b = FindBinding(foot_layout, sizeof(foot_layout) / sizeof(foot_layout[0]), key);
+		if(!b)
+			continue;
+		switch(b->action)
+		{
+			case ActButton: s.buttons |= b->button; break;
+			case ActL2: s.l2_state = 0xff; break;
+			case ActR2: s.r2_state = 0xff; break;
+			case ActLeftUp: up = true; break;
+			case ActLeftDown: down = true; break;
+			case ActLeftLeft: left = true; break;
+			case ActLeftRight: right = true; break;
+		}
+	}
+
+	const int x = (right ? 1 : 0) - (left ? 1 : 0);
+	const int y = (down ? 1 : 0) - (up ? 1 : 0);
+	const int16_t full = 0x7fff;
+	const int16_t diagonal = 0x5a82; // 0x7fff / sqrt(2): diagonals as strong as straight lines
+	const int16_t value = (x && y) ? diagonal : full;
+	s.left_x = static_cast<int16_t>(x * value);
+	s.left_y = static_cast<int16_t>(y * value);
+
+	s.right_x = stick_x;
+	s.right_y = stick_y;
+
+	state = s;
+	emit StateChanged();
+}
+
+void InsidInput::Tick()
+{
+	double dt = tick_clock.nsecsElapsed() / 1e6;
+	tick_clock.restart();
+	dt = std::clamp(dt, 1.0, 50.0);
+
+	// mouse speed in pixels per millisecond, lightly smoothed
+	const double vx = acc_dx / dt;
+	const double vy = acc_dy / dt;
+	const bool moved = acc_dx != 0.0 || acc_dy != 0.0;
+	acc_dx = acc_dy = 0.0;
+	const double keep = std::exp(-dt / 6.0);
+	vel_x = vel_x * keep + vx * (1.0 - keep);
+	vel_y = vel_y * keep + vy * (1.0 - keep);
+
+	const double speed = std::hypot(vel_x, vel_y);
+	// at sensitivity 1, about 1500 pixels per second turns the camera at full speed
+	const double norm = speed * sensitivity / 1.5;
+
+	int16_t new_x = 0, new_y = 0;
+	if(norm >= 0.02)
+	{
+		const double magnitude = anti_deadzone + (1.0 - anti_deadzone) * std::min(1.0, std::pow(norm, curve));
+		new_x = static_cast<int16_t>(std::clamp(vel_x / speed * magnitude * 32767.0, -32767.0, 32767.0));
+		new_y = static_cast<int16_t>(std::clamp(vel_y / speed * magnitude * 32767.0, -32767.0, 32767.0));
+	}
+	else if(!moved)
+	{
+		vel_x = vel_y = 0.0;
+		tick_timer->stop();
+	}
+
+	if(new_x != stick_x || new_y != stick_y)
+	{
+		stick_x = new_x;
+		stick_y = new_y;
+		state.right_x = stick_x;
+		state.right_y = stick_y;
+		emit StateChanged();
+	}
+}
+
+void InsidInput::ChangeSensitivity(double factor)
+{
+	sensitivity = std::clamp(sensitivity * factor, 0.1, 10.0);
+	settings->SetInsidMouseSensitivity(sensitivity);
+	qInfo() << "INSID input: mouse sensitivity" << sensitivity;
+}

@@ -4,6 +4,7 @@
 #include "chiaki/log.h"
 #include "chiaki/time.h"
 #include "streamsession.h"
+#include "insidrawmouse.h"
 
 #include <qpa/qplatformnativeinterface.h>
 
@@ -49,6 +50,7 @@ extern "C" {
 #include <QQuickRenderControl>
 #include <QQuickGraphicsDevice>
 #include <QTimer>
+#include <QCursor>
 #include <QWaitCondition>
 #include <QProcess>
 #include <QProcessEnvironment>
@@ -2756,6 +2758,7 @@ void QmlMainWindow::setKeepVideo(bool keep)
 
 void QmlMainWindow::grabInput()
 {
+    insidReleaseMouse();
     setCursor(Qt::ArrowCursor);
     grab_input++;
     if (session)
@@ -2771,6 +2774,7 @@ void QmlMainWindow::releaseInput()
         setCursor(Qt::BlankCursor);
     if (session)
         session->BlockInput(grab_input);
+    insidCaptureMouse();
 }
 
 void QmlMainWindow::requestOverlayUpdate()
@@ -5157,10 +5161,16 @@ renderer_backend_ready:
     connect(qml_engine, &QQmlEngine::quit, this, &QWindow::close);
 
     backend = new QmlBackend(settings, this);
+    insid_raw_mouse = new InsidRawMouse(this);
+    connect(insid_raw_mouse, &InsidRawMouse::Delta, this, [this](double dx, double dy) {
+        if (insid_mouse_captured && session)
+            session->HandleMouseDelta(dx, dy);
+    });
     stats_overlay_widget = new StatsOverlayWidget(this, backend);
     connect(backend, &QmlBackend::sessionChanged, this, [this, exit_app_on_stream_exit](StreamSession *s) {
         const bool preserve_startup_warmup = s && startup_warmup_preserve_next_session_change;
         startup_warmup_preserve_next_session_change = false;
+        insidReleaseMouse();
         session = s;
         stream_session_active.storeRelease(s ? 1 : 0);
         startup_video_visible_generation.fetchAndAddRelaxed(1);
@@ -5241,6 +5251,7 @@ renderer_backend_ready:
             deferred_present_in_flight.storeRelease(0);
             schedule_frame_mixer_active.storeRelaxed(configuredFrameMixerEnabledForScheduling() ? 1 : 0);
             if (has_video) {
+                insidReleaseMouse();
                 has_video = false;
                 setCursor(Qt::ArrowCursor);
                 emit hasVideoChanged();
@@ -5854,6 +5865,7 @@ void QmlMainWindow::completeStartupVideoVisibility(quint64 generation)
     if (!grab_input && settings->GetHideCursor())
         setCursor(Qt::BlankCursor);
     emit hasVideoChanged();
+    insidCaptureMouse();
     startup_video_visible_refresh_pending.storeRelease(1);
     armQuickNeedSync("completeStartupVideoVisibility");
     quick_need_render.storeRelaxed(1);
@@ -7649,6 +7661,10 @@ void QmlMainWindow::render()
 
 bool QmlMainWindow::handleShortcut(QKeyEvent *event)
 {
+    // While playing in INSID mode, Ctrl is a game key (driving mode),
+    // so only the menu (Ctrl+O) and fullscreen (F11) shortcuts stay active.
+    if (insid_mouse_captured && event->key() != Qt::Key_O && event->key() != Qt::Key_F11)
+        return false;
     if (event->modifiers() == Qt::NoModifier) {
         switch (event->key()) {
         case Qt::Key_F11:
@@ -7701,6 +7717,66 @@ bool QmlMainWindow::nvidiaCard() const
     return nvidia_card;
 }
 
+bool QmlMainWindow::insidCaptureAllowed() const
+{
+    return session && session->InsidMouseMode() && has_video && !grab_input && isActive();
+}
+
+void QmlMainWindow::insidCaptureMouse()
+{
+    if (insid_mouse_captured || !insidCaptureAllowed())
+        return;
+    insid_mouse_captured = true;
+    setCursor(Qt::BlankCursor);
+    if (!insid_raw_mouse || !insid_raw_mouse->Start(this))
+        QCursor::setPos(mapToGlobal(QPoint(width() / 2, height() / 2)));
+    qCInfo(chiakiGui) << "INSID input: mouse captured";
+}
+
+void QmlMainWindow::insidReleaseMouse()
+{
+    if (!insid_mouse_captured)
+        return;
+    insid_mouse_captured = false;
+    if (insid_raw_mouse)
+        insid_raw_mouse->Stop();
+    setCursor(Qt::ArrowCursor);
+    if (session)
+        session->InsidReleaseAll();
+    qCInfo(chiakiGui) << "INSID input: mouse released";
+}
+
+void QmlMainWindow::insidMouseEvent(QMouseEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::MouseButtonPress:
+        if (!insid_mouse_captured) {
+            // the first click only takes the mouse, it does not shoot
+            insidCaptureMouse();
+            return;
+        }
+        session->HandleMousePressEvent(event);
+        return;
+    case QEvent::MouseButtonRelease:
+        if (insid_mouse_captured)
+            session->HandleMouseReleaseEvent(event);
+        return;
+    case QEvent::MouseMove:
+        if (insid_mouse_captured && !(insid_raw_mouse && insid_raw_mouse->IsActive())) {
+            // no raw mouse on this system: measure the distance from the center and put the cursor back
+            const QPoint center(width() / 2, height() / 2);
+            const QPointF delta = event->position() - QPointF(center);
+            if (qAbs(delta.x()) >= 0.5 || qAbs(delta.y()) >= 0.5) {
+                session->HandleMouseDelta(delta.x(), delta.y());
+                QCursor::setPos(mapToGlobal(center));
+            }
+        }
+        return;
+    default:
+        return;
+    }
+}
+
 bool QmlMainWindow::event(QEvent *event)
 {
     switch (event->type()) {
@@ -7709,6 +7785,10 @@ bool QmlMainWindow::event(QEvent *event)
     case QEvent::MouseButtonRelease:
         if (static_cast<QMouseEvent*>(event)->source() != Qt::MouseEventNotSynthesized)
             return true;
+        if (session && !grab_input && session->InsidMouseMode()) {
+            insidMouseEvent(static_cast<QMouseEvent*>(event));
+            return true;
+        }
         if (session && !grab_input) {
             if (event->type() == QEvent::MouseMove)
                 session->HandleMouseMoveEvent(static_cast<QMouseEvent*>(event), width(), height());
@@ -7723,6 +7803,9 @@ bool QmlMainWindow::event(QEvent *event)
     case QEvent::MouseButtonDblClick:
         if(!settings->GetFullscreenDoubleClickEnabled())
             break;
+        if (session && session->InsidMouseMode())
+            break; // double clicks are normal while shooting
+
         if (session && !grab_input) {
             if (windowState() != Qt::WindowFullScreen)
                 fullscreenTime();
@@ -7754,6 +7837,11 @@ bool QmlMainWindow::event(QEvent *event)
             return true;
         }
         QGuiApplication::sendEvent(quick_window, event);
+        break;
+    case QEvent::FocusOut:
+    case QEvent::Hide:
+        // Alt+Tab, Win key, minimizing: give the mouse back and let go of every key
+        insidReleaseMouse();
         break;
     case QEvent::Close:
         if (!backend->closeRequested()) {

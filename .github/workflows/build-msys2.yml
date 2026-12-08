@@ -1,6 +1,10 @@
 name: Build chiaki-ng msys2 x86 Windows
 
 on:
+  push:
+    branches: [main, insid]
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
     inputs:
       libplacebo_version:
@@ -75,7 +79,7 @@ jobs:
         run: |
           scripts/build-libplacebo-windows.sh
         env:
-          LIBPLACEBO_VERSION: ${{ github.event.inputs.libplacebo_version }}
+          LIBPLACEBO_VERSION: ${{ github.event.inputs.libplacebo_version || '3be579e6c7f6b421d9ac3ab4860edc437c50b3eb' }}
 
       - name: Setup ffmpeg
         run: |

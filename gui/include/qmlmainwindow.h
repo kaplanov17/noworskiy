@@ -49,6 +49,8 @@ class QVBoxLayout;
 class QHBoxLayout;
 class QFrame;
 class StatsOverlayWidget;
+class InsidRawMouse;
+class QMouseEvent;
 class BufferedPlaybackPacerThread;
 class DeferredPresentPacerThread;
 class DeferredSwapThread;
@@ -266,6 +268,11 @@ private:
     void snapshotPendingFrame();
     bool handleShortcut(QKeyEvent *event);
     bool event(QEvent *event) override;
+    // INSID keyboard + mouse mode: the mouse is captured while playing
+    bool insidCaptureAllowed() const;
+    void insidCaptureMouse();
+    void insidReleaseMouse();
+    void insidMouseEvent(QMouseEvent *event);
     QObject *focusObject() const override;
     void updateQueueDepthAverage(int depth);
     void updatePendingFrameAge(double age);
@@ -314,6 +321,8 @@ private:
     bool keep_video = false;
     RenderBackend render_backend = RenderBackend::Vulkan;
     int grab_input = 0;
+    bool insid_mouse_captured = false;
+    InsidRawMouse *insid_raw_mouse = nullptr;
     int dropped_frames = 0;
     bool is_window_adjustable = false;
     bool is_stream_window_adjustable = false;
