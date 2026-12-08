@@ -36,7 +36,7 @@ constexpr int MOUSE_MIDDLE = 0x7f100003;
 constexpr int MOUSE_BACK = 0x7f100004;
 constexpr int MOUSE_FORWARD = 0x7f100005;
 
-// On foot. Matches the GTA 6 "Classic" control scheme (same as the first build).
+// On foot. GTA 6 "Default" control scheme on the console, checked by the user in game.
 const Binding foot_layout[] = {
 	{Qt::Key_W,          ActLeftUp,    0},
 	{Qt::Key_S,          ActLeftDown,  0},
@@ -45,14 +45,14 @@ const Binding foot_layout[] = {
 	{MOUSE_LEFT,         ActR2,        0},                                 // shoot
 	{MOUSE_RIGHT,        ActL2,        0},                                 // aim
 	{MOUSE_MIDDLE,       ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},
-	{Qt::Key_Shift,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // sprint
-	{Qt::Key_Space,      ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // jump
-	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // melee
-	{Qt::Key_R,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // reload
+	{Qt::Key_Shift,      ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // run (press again: sprint)
+	{Qt::Key_Space,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // jump / climb
+	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // melee
+	{Qt::Key_R,          ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // reload
 	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // enter / exit vehicle
 	{Qt::Key_Q,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // cover
 	{Qt::Key_CapsLock,   ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // weapon wheel
-	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // crouch / stealth
+	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // crouch / stealth
 	{Qt::Key_X,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},       // look back
 	{Qt::Key_V,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // camera
 	{Qt::Key_M,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // interaction menu (hold)
