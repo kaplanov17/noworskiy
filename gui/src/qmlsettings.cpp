@@ -776,6 +776,33 @@ void QmlSettings::setPsnRefreshToken(const QString &refresh_token)
     emit psnRefreshTokenChanged();
 }
 
+QString QmlSettings::insidServer() const
+{
+    return settings->GetInsidServer();
+}
+
+QString QmlSettings::insidToken() const
+{
+    return settings->GetInsidToken();
+}
+
+void QmlSettings::setInsidToken(const QString &token)
+{
+    settings->SetInsidToken(token);
+    emit insidTokenChanged();
+}
+
+QString QmlSettings::insidEmail() const
+{
+    return settings->GetInsidEmail();
+}
+
+void QmlSettings::setInsidEmail(const QString &email)
+{
+    settings->SetInsidEmail(email);
+    emit insidEmailChanged();
+}
+
 QString QmlSettings::psnAuthTokenExpiry() const
 {
     return settings->GetPsnAuthTokenExpiry();

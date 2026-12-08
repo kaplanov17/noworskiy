@@ -136,7 +136,21 @@ Item {
         if (stack.depth > 1)
             stack.pop(stack.get(0));
         else
-            stack.replace(stack.get(0), mainViewComponent);
+            stack.replace(stack.get(0), classicMode ? classicViewComponent : mainViewComponent);
+    }
+
+    property bool classicMode: false
+
+    function toggleClassicView() {
+        if (Chiaki.session)
+            return;
+        classicMode = !classicMode;
+        stack.replace(stack.get(0), classicMode ? classicViewComponent : mainViewComponent, {}, StackView.Immediate);
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Shift+F12"
+        onActivated: root.toggleClassicView()
     }
 
     function showStreamView() {
@@ -562,8 +576,15 @@ Item {
         }
     }
 
+    // INSID: the account / booking screen is the main screen for players.
     Component {
         id: mainViewComponent
+        InsidView { }
+    }
+
+    // The original chiaki-ng console list, for the admin (Ctrl+Shift+F12).
+    Component {
+        id: classicViewComponent
         MainView { }
     }
 

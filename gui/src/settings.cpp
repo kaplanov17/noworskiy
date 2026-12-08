@@ -1032,6 +1032,34 @@ bool Settings::GetInsidInvertY() const
 	return settings.value("insid/invert_y", false).toBool();
 }
 
+QString Settings::GetInsidServer() const
+{
+	QString server = settings.value("insid/server", "https://insid.kz").toString().trimmed();
+	while(server.endsWith('/'))
+		server.chop(1);
+	return server;
+}
+
+QString Settings::GetInsidToken() const
+{
+	return settings.value("insid/token").toString();
+}
+
+void Settings::SetInsidToken(const QString &token)
+{
+	settings.setValue("insid/token", token);
+}
+
+QString Settings::GetInsidEmail() const
+{
+	return settings.value("insid/email").toString();
+}
+
+void Settings::SetInsidEmail(const QString &email)
+{
+	settings.setValue("insid/email", email);
+}
+
 
 bool Settings::GetDpadTouchEnabled() const
 {

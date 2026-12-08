@@ -188,6 +188,9 @@ public:
     Q_INVOKABLE void unhideHost(const QString &mac_string);
     Q_INVOKABLE bool registerHost(const QString &host, const QString &psn_id, const QString &pin, const QString &cpin, bool broadcast, int target, const QJSValue &callback);
     Q_INVOKABLE void connectToHost(int index, QString nickname = QString());
+    // INSID: connection keys of the console registered on this computer (for the admin page)
+    Q_INVOKABLE QString insidConsoleKeys() const;
+    Q_INVOKABLE void copyText(const QString &text) const;
     Q_INVOKABLE void stopSession(bool sleep);
     Q_INVOKABLE void sessionGoHome();
     Q_INVOKABLE void enterPin(const QString &pin);

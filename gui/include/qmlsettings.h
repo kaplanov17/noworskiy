@@ -77,6 +77,9 @@ class QmlSettings : public QObject
     Q_PROPERTY(int portGuessCount READ portGuessCount WRITE setPortGuessCount NOTIFY portGuessCountChanged)
     Q_PROPERTY(int portGuessSocketCount READ portGuessSocketCount WRITE setPortGuessSocketCount NOTIFY portGuessSocketCountChanged)
     Q_PROPERTY(QString psnRefreshToken READ psnRefreshToken WRITE setPsnRefreshToken NOTIFY psnRefreshTokenChanged)
+    Q_PROPERTY(QString insidServer READ insidServer CONSTANT)
+    Q_PROPERTY(QString insidToken READ insidToken WRITE setInsidToken NOTIFY insidTokenChanged)
+    Q_PROPERTY(QString insidEmail READ insidEmail WRITE setInsidEmail NOTIFY insidEmailChanged)
     Q_PROPERTY(QString psnAuthToken READ psnAuthToken WRITE setPsnAuthToken NOTIFY psnAuthTokenChanged)
     Q_PROPERTY(QString psnAuthTokenExpiry READ psnAuthTokenExpiry WRITE setPsnAuthTokenExpiry NOTIFY psnAuthTokenExpiryChanged)
     Q_PROPERTY(QString psnAccountId READ psnAccountId WRITE setPsnAccountId NOTIFY psnAccountIdChanged)
@@ -537,6 +540,11 @@ public:
 
     QString psnRefreshToken() const;
     void setPsnRefreshToken(const QString &refresh_token);
+    QString insidServer() const;
+    QString insidToken() const;
+    void setInsidToken(const QString &token);
+    QString insidEmail() const;
+    void setInsidEmail(const QString &email);
 
     QString psnAuthTokenExpiry() const;
     void setPsnAuthTokenExpiry(const QString &expiry);
@@ -678,6 +686,8 @@ signals:
     void registeredHostsChanged();
     void psnAuthTokenChanged();
     void psnRefreshTokenChanged();
+    void insidTokenChanged();
+    void insidEmailChanged();
     void psnAuthTokenExpiryChanged();
     void psnAccountIdChanged();
     void mouseTouchEnabledChanged();

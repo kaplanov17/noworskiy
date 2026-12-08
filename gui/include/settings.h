@@ -452,6 +452,13 @@ class Settings : public QObject
 		double GetInsidMouseCurve() const;
 		bool GetInsidInvertY() const;
 
+		// INSID account (the app stays logged in with this key)
+		QString GetInsidServer() const;
+		QString GetInsidToken() const;
+		void SetInsidToken(const QString &token);
+		QString GetInsidEmail() const;
+		void SetInsidEmail(const QString &email);
+
 		bool GetDpadTouchEnabled() const;
 		void SetDpadTouchEnabled(bool enabled);
 

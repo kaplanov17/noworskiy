@@ -26,6 +26,9 @@
 #include <QMetaObject>
 #include <QtGlobal>
 #include <QGuiApplication>
+#include <QClipboard>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPixmap>
 #include <QImageReader>
 #include <QProcessEnvironment>
@@ -1529,6 +1532,30 @@ void QmlBackend::setWebEngineHints(QQuickWebEngineProfile *profile)
     profile->setUrlRequestInterceptor(request_interceptor);
 }
 #endif
+
+QString QmlBackend::insidConsoleKeys() const
+{
+    for (const auto &host : settings->GetRegisteredHosts())
+    {
+        if (!chiaki_target_is_ps5(host.GetTarget()))
+            continue;
+        QJsonObject keys;
+        keys["v"] = 1;
+        keys["target"] = static_cast<int>(host.GetTarget());
+        keys["nickname"] = host.GetServerNickname();
+        keys["mac"] = host.GetServerMAC().ToString();
+        keys["regist_key"] = QString::fromLatin1(host.GetRPRegistKey().toBase64());
+        keys["rp_key"] = QString::fromLatin1(host.GetRPKey().toBase64());
+        keys["console_pin"] = host.GetConsolePin();
+        return QString::fromUtf8(QJsonDocument(keys).toJson(QJsonDocument::Compact));
+    }
+    return QString();
+}
+
+void QmlBackend::copyText(const QString &text) const
+{
+    QGuiApplication::clipboard()->setText(text);
+}
 
 void QmlBackend::connectToHost(int index, QString nickname)
 {
