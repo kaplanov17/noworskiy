@@ -182,8 +182,8 @@ Item {
     }
 
     function showRendererFallbackDialog(reason) {
-        showInfoDialog(qsTr("Renderer Fallback"),
-                       qsTr("Vulkan renderer is unavailable and chiaki-ng switched to OpenGL.\n\nReason: %1").arg(reason));
+        // INSID: never shown to players (the fallback is silent and remembered); kept for the classic view
+        console.log("Renderer fallback: " + reason);
     }
 
     function showRemindDialog(title, text, remotePlay, callback) {

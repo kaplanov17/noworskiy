@@ -4923,7 +4923,9 @@ void QmlMainWindow::init(Settings *settings, bool exit_app_on_stream_exit)
 
     auto fallbackToOpenGL = [&](const QString &reason) {
         qCWarning(chiakiGui) << "Vulkan renderer initialization failed, falling back to OpenGL:" << reason;
-        pending_renderer_fallback_reason = reason;
+        // INSID: players never see renderer details. Stay on OpenGL from now on, without a dialog,
+        // so a computer where Vulkan fails doesn't go through the failure on every launch.
+        settings->SetRenderBackend(RenderBackend::OpenGL);
         // Vulkan was given up on without a crash, so the next launch shouldn't count this one
         settings->SetVulkanStartupPending(false);
         settings->Sync();
@@ -6438,13 +6440,17 @@ void QmlMainWindow::handleVulkanRendererFallback(const QString &title, const QSt
     if (buffered_pace_thread)
         buffered_pace_thread->disarm();
 
-    QMetaObject::invokeMethod(this, [this, title, message, fallback_reason]() {
+    Q_UNUSED(title);
+    Q_UNUSED(message);
+    QMetaObject::invokeMethod(this, [this, fallback_reason]() {
         if (backend) {
+            // INSID: a plain message instead of the renderer details
             QMetaObject::invokeMethod(backend,
                                       "sessionError",
                                       Qt::DirectConnection,
-                                      Q_ARG(QString, title),
-                                      Q_ARG(QString, message));
+                                      Q_ARG(QString, QStringLiteral("Перезапуск")),
+                                      Q_ARG(QString, QStringLiteral("INSID перезапустится, чтобы картинка работала стабильнее. "
+                                                                    "Потом снова нажми «Играть».")));
             backend->stopSession(false);
         }
 

@@ -36,6 +36,31 @@ Item {
     property bool paymentsOn: false
     property int waitingBookingId: 0
     property var cancelTarget: null
+    property var discountList: []         // [{hours, percent}] from the server
+    property var info: ({})               // price, discounts, support contacts for the home screen
+    property bool controlsVisible: false
+    property bool pinging: false
+    property var pingResult: null         // {ms, text}
+    readonly property var keysShort: [
+        { k: "W A S D", a: "ходьба" }, { k: "Мышь", a: "камера" },
+        { k: "ЛКМ", a: "стрельба" }, { k: "ПКМ", a: "прицел" },
+        { k: "Shift", a: "бег" }, { k: "Пробел", a: "прыжок" },
+        { k: "F", a: "сесть в машину" }, { k: "1", a: "пешком / за рулём" }
+    ]
+    readonly property var keysFoot: [
+        { k: "W A S D", a: "ходьба" }, { k: "Мышь", a: "камера" }, { k: "ЛКМ", a: "стрельба" },
+        { k: "ПКМ", a: "прицел" }, { k: "Shift", a: "бег, ещё раз — спринт" }, { k: "Пробел", a: "прыжок, залезть" },
+        { k: "C", a: "присесть, скрытность" }, { k: "E", a: "удар" }, { k: "R", a: "перезарядка" },
+        { k: "F", a: "сесть в машину" }, { k: "Q", a: "укрытие" }, { k: "Caps Lock", a: "выбор оружия" },
+        { k: "X", a: "посмотреть назад" }, { k: "V", a: "камера" }, { k: "M", a: "меню действий (удерживать)" },
+        { k: "↑", a: "телефон" }, { k: "Esc", a: "пауза и карта" }, { k: "Ё", a: "кнопка PS" }
+    ]
+    readonly property var keysCar: [
+        { k: "1", a: "переключить: пешком / за рулём" }, { k: "W", a: "газ" }, { k: "S", a: "тормоз, задний ход" },
+        { k: "A D", a: "руль" }, { k: "Пробел", a: "ручник" }, { k: "ЛКМ", a: "стрельба из машины" },
+        { k: "ПКМ", a: "прицел" }, { k: "F", a: "выйти из машины" }, { k: "E", a: "гудок" },
+        { k: "F9 / F10", a: "чувствительность мыши" }, { k: "Alt + Tab", a: "свернуть, игра не прервётся" }
+    ]
     property string newBuild: ""          // a newer app build is published (its commit)
     property string newBuildUrl: ""
     property bool newBuildLater: false
@@ -58,6 +83,62 @@ Item {
         if (page === "home")
             refreshMe();
         checkUpdate();
+        loadInfo();
+    }
+
+    function loadInfo() {
+        api("GET", "/info", null, function(d) {
+            info = d;
+            if (d.discounts)
+                discountList = d.discounts;
+        }, function() { }, true);
+    }
+
+    function pingVerdict(ms) {
+        if (ms <= 50)
+            return "Отлично — играть будет комфортно.";
+        if (ms <= 90)
+            return "Хорошо — задержка почти не заметна.";
+        if (ms <= 140)
+            return "Нормально — в стрельбе может немного ощущаться.";
+        return "Высоковато — подключись по кабелю или поближе к роутеру.";
+    }
+
+    // Six tiny requests to the server in Astana (next to the consoles); the first one also opens
+    // the connection, so the best of the other five is the delay of the line itself.
+    function checkConnection() {
+        if (pinging)
+            return;
+        pinging = true;
+        pingResult = null;
+        let times = [];
+        let n = 0;
+        let one = function() {
+            let xhr = new XMLHttpRequest();
+            let t0 = Date.now();
+            xhr.open("GET", Chiaki.settings.insidServer + "/api/v1/ping?n=" + n + "&t=" + t0);
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState !== XMLHttpRequest.DONE)
+                    return;
+                if (xhr.status === 200)
+                    times.push(Date.now() - t0);
+                n++;
+                if (n < 6) {
+                    one();
+                    return;
+                }
+                pinging = false;
+                if (times.length < 2) {
+                    pingResult = { ms: -1, text: "Нет связи с сервером. Проверь интернет." };
+                    return;
+                }
+                times.shift();
+                let ms = Math.min.apply(null, times);
+                pingResult = { ms: ms, text: pingVerdict(ms) };
+            };
+            xhr.send();
+        };
+        one();
     }
 
     // Is a newer INSID published? Builds made outside GitHub don't know their commit and never ask.
@@ -255,6 +336,7 @@ Item {
     function loadSchedule() {
         api("GET", "/schedule", null, function(data) {
             slots = data.slots || [];
+            discountList = data.discounts || [];
             pricePerHour = data.price_per_hour || 0;
             maxHours = data.max_hours || 12;
             paymentsOn = !!data.payments;
@@ -419,28 +501,45 @@ Item {
         return n;
     }
 
+    // Click an hour after the chosen ones to extend; click the last chosen hour to drop it;
+    // click a chosen hour in the middle to end the booking there; click elsewhere to start over.
     function selectSlot(i) {
-        if (selectedIndex >= 0 && i > selectedIndex && i - selectedIndex < maxRun(selectedIndex)) {
-            selectedHours = i - selectedIndex + 1;     // second click extends the range
-            return;
+        let last = selectedIndex + selectedHours - 1;
+        if (selectedIndex >= 0 && i === last) {
+            selectedHours -= 1;
+            if (selectedHours === 0)
+                selectedIndex = -1;
+        } else if (selectedIndex >= 0 && i >= selectedIndex && i < last) {
+            selectedHours = i - selectedIndex + 1;
+        } else if (selectedIndex >= 0 && i > last && i - selectedIndex < maxRun(selectedIndex)) {
+            selectedHours = i - selectedIndex + 1;
+        } else {
+            selectedIndex = i;
+            selectedHours = 1;
         }
-        if (selectedIndex === i && selectedHours === 1) {
-            selectedIndex = -1;                        // click again to unselect
-            return;
-        }
-        selectedIndex = i;
-        selectedHours = 1;
     }
 
     function inSelection(i) {
         return selectedIndex >= 0 && i >= selectedIndex && i < selectedIndex + selectedHours;
     }
 
-    function totalPrice() {
+    function fullPrice() {
         let sum = 0;
         for (let j = selectedIndex; j >= 0 && j < selectedIndex + selectedHours && j < slots.length; j++)
             sum += slots[j].price;
         return sum;
+    }
+
+    function discountFor(hours) {
+        let d = 0;
+        for (let i = 0; i < discountList.length; i++)
+            if (hours >= discountList[i].hours)
+                d = discountList[i].percent;
+        return d;
+    }
+
+    function totalPrice() {
+        return Math.floor(fullPrice() * (100 - discountFor(selectedHours)) / 100 + 0.5);
     }
 
     function selectionTitle() {
@@ -557,6 +656,44 @@ Item {
         }
     }
 
+    component KeyCap: Rectangle {
+        id: kc
+        property string text: ""
+        property real minWidth: 46
+        implicitHeight: 30
+        implicitWidth: Math.max(minWidth, kcText.implicitWidth + 18)
+        width: implicitWidth
+        height: implicitHeight
+        radius: 8
+        color: Qt.rgba(1, 1, 1, 0.09)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.20)
+        Text {
+            id: kcText
+            anchors.centerIn: parent
+            text: kc.text
+            color: "white"
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+        }
+    }
+    component InfoTitle: Column {
+        property string text: ""
+        property string note: ""
+        spacing: 2
+        Text {
+            text: parent.text
+            color: "white"
+            font.family: Qt.fontFamilies().indexOf("Bahnschrift") >= 0 ? "Bahnschrift" : ""
+            font.pixelSize: 22
+            font.weight: Font.DemiBold
+        }
+        Text {
+            text: parent.note
+            color: "#a996c9"
+            font.pixelSize: 14
+        }
+    }
     component Glass: Rectangle {
         radius: 24
         color: Qt.rgba(1, 1, 1, 0.055)
@@ -1096,6 +1233,201 @@ Item {
                         }
                     }
                 }
+
+                Text {
+                    text: "Перед игрой"
+                    topPadding: 26
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 30
+                    font.weight: Font.Bold
+                }
+
+                Grid {
+                    id: infoGrid
+                    width: homeList.width
+                    columns: homeList.width >= 860 ? 2 : 1
+                    columnSpacing: 14
+                    rowSpacing: 14
+                    readonly property real cardWidth: (width - (columns - 1) * columnSpacing) / columns
+                    readonly property real cardHeight: 268
+
+                    // controls
+                    Glass {
+                        width: infoGrid.cardWidth
+                        height: infoGrid.cardHeight
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 26
+                            spacing: 14
+                            InfoTitle { text: "Управление"; note: "как в GTA V на ПК" }
+                            Grid {
+                                columns: 2
+                                columnSpacing: 22
+                                rowSpacing: 10
+                                Repeater {
+                                    model: view.keysShort
+                                    delegate: Row {
+                                        required property var modelData
+                                        spacing: 10
+                                        KeyCap { text: modelData.k }
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: modelData.a
+                                            color: "#d6c9ee"
+                                            font.pixelSize: 15
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        GhostButton {
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 20
+                            text: "Вся раскладка"
+                            onClicked: view.controlsVisible = true
+                        }
+                    }
+
+                    // price and discounts
+                    Glass {
+                        width: infoGrid.cardWidth
+                        height: infoGrid.cardHeight
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 26
+                            spacing: 14
+                            InfoTitle { text: "Цены и скидки"; note: "без подписок" }
+                            Row {
+                                spacing: 10
+                                Text {
+                                    text: (view.info.price_per_hour || view.pricePerHour || 150) + " ₽"
+                                    color: "white"
+                                    font.family: view.headFont
+                                    font.pixelSize: 40
+                                    font.weight: Font.Bold
+                                }
+                                Text {
+                                    anchors.bottom: parent.bottom
+                                    anchors.bottomMargin: 7
+                                    text: "за час"
+                                    color: "#bfaedf"
+                                    font.pixelSize: 17
+                                }
+                            }
+                            Flow {
+                                width: parent.width
+                                spacing: 8
+                                Repeater {
+                                    model: view.discountList
+                                    delegate: Chip {
+                                        required property var modelData
+                                        text: "от " + modelData.hours + " ч · −" + modelData.percent + "%"
+                                        textColor: "#ffd08a"
+                                        color: Qt.rgba(1, 0.6, 0.3, 0.12)
+                                        border.color: Qt.rgba(1, 0.7, 0.4, 0.30)
+                                    }
+                                }
+                            }
+                            Text {
+                                width: parent.width
+                                text: view.discountList.length ? "Чем больше часов подряд, тем дешевле — скидка на всю бронь."
+                                                               : "Платишь только за часы, которые бронируешь."
+                                color: "#bfaedf"
+                                font.pixelSize: 15
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                        GhostButton {
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 20
+                            text: "Выбрать время"
+                            onClicked: view.openSchedule()
+                        }
+                    }
+
+                    // connection check
+                    Glass {
+                        width: infoGrid.cardWidth
+                        height: infoGrid.cardHeight
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 26
+                            spacing: 12
+                            InfoTitle { text: "Проверка связи"; note: "серверы в Астане" }
+                            Text {
+                                visible: view.pingResult !== null && view.pingResult.ms >= 0
+                                text: view.pingResult && view.pingResult.ms >= 0 ? view.pingResult.ms + " мс" : ""
+                                color: view.pingResult && view.pingResult.ms > 140 ? "#ffa24c" : "#41e6ff"
+                                font.family: view.headFont
+                                font.pixelSize: 40
+                                font.weight: Font.Bold
+                            }
+                            Text {
+                                width: parent.width
+                                text: view.pinging ? "Меряю задержку до сервера…"
+                                      : (view.pingResult ? view.pingResult.text
+                                                         : "Узнай задержку до наших серверов — от неё зависит, насколько отзывчиво управление.")
+                                color: "#d6c9ee"
+                                font.pixelSize: 15
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                        PrimaryButton {
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            anchors.margins: 26
+                            text: view.pinging ? "Проверяю…" : (view.pingResult ? "Проверить ещё раз" : "Проверить связь")
+                            enabled: !view.pinging
+                            onClicked: view.checkConnection()
+                        }
+                    }
+
+                    // support
+                    Glass {
+                        width: infoGrid.cardWidth
+                        height: infoGrid.cardHeight
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 26
+                            spacing: 12
+                            InfoTitle { text: "Поддержка"; note: "отвечаем живые люди" }
+                            Text {
+                                width: parent.width
+                                text: "Не запускается, тормозит картинка или вопрос по оплате — напиши, разберёмся."
+                                      + (view.info.support && view.info.support.email ? "\nПочта: " + view.info.support.email : "")
+                                color: "#d6c9ee"
+                                font.pixelSize: 15
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                        Row {
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            anchors.margins: 26
+                            spacing: 10
+                            PrimaryButton {
+                                visible: !!(view.info.support && view.info.support.telegram_url)
+                                text: "Написать в Telegram"
+                                onClicked: Qt.openUrlExternally(view.info.support.telegram_url)
+                            }
+                            GhostButton {
+                                implicitHeight: 48
+                                visible: !!(view.info.support && view.info.support.email)
+                                text: "Написать на почту"
+                                onClicked: Qt.openUrlExternally("mailto:" + view.info.support.email)
+                            }
+                            GhostButton {
+                                implicitHeight: 48
+                                visible: !(view.info.support && (view.info.support.telegram_url || view.info.support.email))
+                                text: "Сайт insid.kz"
+                                onClicked: Qt.openUrlExternally(view.info.site || "https://insid.kz")
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1374,12 +1706,21 @@ Item {
                     Text {
                         text: view.selectionNoSaves()
                               ? view.hoursText(view.selectedHours) + " · без сохранений: твой профиль в эти часы занят"
-                              : view.hoursText(view.selectedHours) + " · время идёт с начала брони"
+                              : view.hoursText(view.selectedHours)
+                                + (view.discountFor(view.selectedHours) ? " · скидка " + view.discountFor(view.selectedHours) + "%" : "")
+                                + " · время идёт с начала брони"
                         color: view.selectionNoSaves() ? "#ffa24c" : "#bfaedf"
                         font.pixelSize: 15
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
+                }
+                Text {
+                    visible: view.discountFor(view.selectedHours) > 0
+                    text: view.fullPrice() + " ₽"
+                    color: "#a996c9"
+                    font.pixelSize: 18
+                    font.strikeout: true
                 }
                 Text {
                     text: view.totalPrice() + " ₽"
@@ -1462,6 +1803,81 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // ---------- full key layout ----------
+    Rectangle {
+        anchors.fill: parent
+        z: 92
+        visible: view.controlsVisible
+        color: Qt.rgba(0.03, 0.01, 0.07, 0.84)
+        MouseArea { anchors.fill: parent; onClicked: view.controlsVisible = false }
+
+        Glass {
+            anchors.centerIn: parent
+            width: Math.min(980, parent.width - 48)
+            height: Math.min(parent.height - 32, layoutColumn.implicitHeight + 56)
+            color: Qt.rgba(0.11, 0.05, 0.20, 0.97)
+            border.color: Qt.rgba(1, 0.45, 0.6, 0.45)
+            clip: true
+            MouseArea { anchors.fill: parent }
+            Column {
+                id: layoutColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 32
+                spacing: 14
+                Text {
+                    text: "Раскладка"
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 32
+                    font.weight: Font.Bold
+                }
+                Row {
+                    spacing: 36
+                    Repeater {
+                        model: [ { title: "Пешком", keys: view.keysFoot }, { title: "За рулём", keys: view.keysCar } ]
+                        delegate: Column {
+                            required property var modelData
+                            spacing: 6
+                            width: (layoutColumn.width - 36) / 2
+                            Text {
+                                text: modelData.title
+                                color: "#ffd08a"
+                                font.family: view.headFont
+                                font.pixelSize: 20
+                                font.weight: Font.DemiBold
+                                bottomPadding: 4
+                            }
+                            Repeater {
+                                model: modelData.keys
+                                delegate: Row {
+                                    required property var modelData
+                                    spacing: 12
+                                    KeyCap { text: modelData.k; minWidth: 92 }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.a
+                                        color: "#e6dcf7"
+                                        font.pixelSize: 15
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            GhostButton {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 26
+                implicitHeight: 44
+                text: "Закрыть"
+                onClicked: view.controlsVisible = false
             }
         }
     }
