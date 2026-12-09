@@ -35,6 +35,10 @@ Item {
     property bool keysSynced: false
     property bool paymentsOn: false
     property int waitingBookingId: 0
+    property var cancelTarget: null
+    property string newBuild: ""          // a newer app build is published (its commit)
+    property string newBuildUrl: ""
+    property bool newBuildLater: false
     property string paymentUrl: ""
     property string waitingSummary: ""
     property real waitingSince: 0
@@ -53,6 +57,25 @@ Item {
         Chiaki.insidEndsAt = 0;
         if (page === "home")
             refreshMe();
+        checkUpdate();
+    }
+
+    // Is a newer INSID published? Builds made outside GitHub don't know their commit and never ask.
+    function checkUpdate() {
+        if (!Chiaki.insidBuild)
+            return;
+        api("GET", "/app-version", null, function(d) {
+            if (d.build && d.build !== Chiaki.insidBuild) {
+                newBuild = d.build;
+                newBuildUrl = d.download_url || (Chiaki.settings.insidServer + "/download");
+            }
+        }, function() { }, true);
+    }
+    Timer {
+        interval: 3 * 3600 * 1000
+        running: true
+        repeat: true
+        onTriggered: view.checkUpdate()
     }
     StackView.onActivated: forceActiveFocus(Qt.TabFocusReason)
 
@@ -186,6 +209,23 @@ Item {
             else if (d.saved)
                 toast("Приставка «" + d.console + "» подключена к серверу. Теперь по брони можно играть.", false);
         }, function(msg) { });
+    }
+
+    function canCancel(b) {
+        return b && b.cancel_until !== undefined && nowTs < b.cancel_until;
+    }
+
+    function cancelBooking(b) {
+        api("POST", "/bookings/" + b.id + "/cancel", null, function(data) {
+            cancelTarget = null;
+            toast(data.refunded ? "Бронь отменена. Деньги вернутся на карту — обычно от нескольких минут до пары дней."
+                                : "Бронь отменена.", false);
+            refreshMe();
+        }, function(msg) {
+            cancelTarget = null;
+            toast(msg, true);
+            refreshMe();
+        });
     }
 
     function canPlay(b) {
@@ -449,9 +489,9 @@ Item {
                     view.waitingBookingId = 0;
                     view.toast("Оплата отменена. Время снова свободно.", true);
                     view.loadSchedule();
-                } else if (st === "conflict") {
+                } else if (st === "conflict" || st === "refunded") {
                     view.waitingBookingId = 0;
-                    view.toast("Оплата прошла, но это время уже заняли. Напиши в поддержку — вернём деньги.", true);
+                    view.toast("Оплата прошла, но это время уже успели занять. Деньги возвращаются на карту — выбери другое время.", true);
                     view.loadSchedule();
                 }
             }, function() { }, true);
@@ -714,7 +754,7 @@ Item {
                 anchors.margins: view.wide ? 48 : 28
                 spacing: 14
                 Text {
-                    text: "PS5 без покупки приставки"
+                    text: "GTA VI без приставки"
                     color: "white"
                     font.family: view.headFont
                     font.pixelSize: view.wide ? 50 : 34
@@ -725,7 +765,7 @@ Item {
                 }
                 Text {
                     visible: view.wide
-                    text: "Бронируй час, жми «Играть» — и ты в игре. Прямо со своего компьютера, с клавиатурой и мышью."
+                    text: "И без покупки игры. Бронируй час, жми «Играть» — и ты в Вайс-Сити. Прямо со своего компьютера, с клавиатурой и мышью."
                     color: "#e6dcf7"
                     font.family: view.bodyFont
                     font.pixelSize: 19
@@ -741,7 +781,7 @@ Item {
                     Layout.topMargin: 6
                     Chip { text: "Оплата по часам" }
                     Chip { text: "Клавиатура и мышь" }
-                    Chip { text: "Без покупки PS5" }
+                    Chip { text: "Игра уже куплена" }
                 }
             }
         }
@@ -879,7 +919,7 @@ Item {
                     spacing: 10
 
                     Chip {
-                        text: heroText.live ? "● ИДЁТ СЕЙЧАС" : (heroText.next ? "СЛЕДУЮЩАЯ ИГРА" : "ИГРАЙ НА PS5")
+                        text: heroText.live ? "● ИДЁТ СЕЙЧАС" : (heroText.next ? "СЛЕДУЮЩАЯ ИГРА" : "ИГРАЙ В GTA VI")
                         textColor: heroText.live ? "#41e6ff" : "#ffd08a"
                         color: heroText.live ? Qt.rgba(0.25, 0.9, 1.0, 0.14) : Qt.rgba(1, 0.6, 0.3, 0.14)
                         border.color: heroText.live ? Qt.rgba(0.25, 0.9, 1.0, 0.35) : Qt.rgba(1, 0.7, 0.4, 0.35)
@@ -887,7 +927,7 @@ Item {
                     Text {
                         text: heroText.live ? "Твоя игра уже идёт"
                               : (heroText.next ? view.shortDay(view.dayKey(heroText.next.start)) + ", " + view.fmtTime(heroText.next.start)
-                                               : "Закат. Вечер. Твоя PS5.")
+                                               : "Вайс-Сити ждёт.")
                         color: "white"
                         font.family: view.headFont
                         font.pixelSize: view.wide ? 52 : 38
@@ -898,7 +938,7 @@ Item {
                     Text {
                         text: heroText.live ? "Осталось " + view.fmtDuration(heroText.next.end - view.nowTs) + " · до " + view.fmtTime(heroText.next.end)
                               : (heroText.next ? "Через " + view.fmtDuration(heroText.next.start - view.nowTs) + " · " + view.hoursText(view.bookingHours(heroText.next))
-                                               : "Выбери день и час — и играй со своего компьютера. Без покупки приставки.")
+                                               : "Выбери день и час — и играй в GTA VI со своего компьютера. Без приставки и покупки игры.")
                         color: "#e6dcf7"
                         font.family: view.bodyFont
                         font.pixelSize: 19
@@ -939,7 +979,7 @@ Item {
                 topPadding: 10
 
                 Text {
-                    text: "Мои игры"
+                    text: "Мои брони"
                     color: "white"
                     font.family: view.headFont
                     font.pixelSize: 30
@@ -1024,6 +1064,21 @@ Item {
                                     textColor: card.live ? "#41e6ff" : "#dccff2"
                                     color: card.live ? Qt.rgba(0.25, 0.9, 1.0, 0.12) : Qt.rgba(1, 1, 1, 0.07)
                                 }
+                            }
+                            AbstractButton {
+                                id: cancelLink
+                                visible: view.canCancel(card.modelData)
+                                enabled: !view.busy
+                                hoverEnabled: true
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                onClicked: view.cancelTarget = card.modelData
+                                contentItem: Text {
+                                    text: "Отменить"
+                                    color: cancelLink.hovered ? "white" : "#bfaedf"
+                                    font.pixelSize: 15
+                                    font.underline: true
+                                }
+                                background: Item {}
                             }
                             Text {
                                 text: card.modelData.price + " ₽"
@@ -1411,6 +1466,71 @@ Item {
         }
     }
 
+    // ---------- cancel a booking ----------
+    Rectangle {
+        anchors.fill: parent
+        z: 92
+        visible: view.cancelTarget !== null
+        color: Qt.rgba(0.03, 0.01, 0.07, 0.80)
+        MouseArea { anchors.fill: parent; onClicked: view.cancelTarget = null }
+
+        Glass {
+            anchors.centerIn: parent
+            width: Math.min(540, parent.width - 48)
+            height: cancelColumn.implicitHeight + 72
+            color: Qt.rgba(0.11, 0.05, 0.20, 0.96)
+            border.color: Qt.rgba(1, 0.45, 0.6, 0.45)
+            MouseArea { anchors.fill: parent }
+            ColumnLayout {
+                id: cancelColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 36
+                spacing: 14
+                Text {
+                    text: "Отменить бронь?"
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 32
+                    font.weight: Font.Bold
+                }
+                Text {
+                    text: view.cancelTarget ? view.weekdayShort(view.dayKey(view.cancelTarget.start)) + " · "
+                                              + view.fmtTime(view.cancelTarget.start) + "–" + view.fmtTime(view.cancelTarget.end) : ""
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 19
+                    font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: view.cancelTarget && view.cancelTarget.price > 0
+                          ? view.cancelTarget.price + " ₽ вернутся на карту, с которой ты платил. Время станет свободным для других."
+                          : "Время станет свободным для других."
+                    color: "#d6c9ee"
+                    font.pixelSize: 17
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    Layout.topMargin: 8
+                    spacing: 12
+                    PrimaryButton {
+                        text: view.busy ? "Секунду…" : "Отменить бронь"
+                        enabled: !view.busy
+                        onClicked: view.cancelBooking(view.cancelTarget)
+                    }
+                    GhostButton {
+                        implicitHeight: 48
+                        text: "Не отменять"
+                        onClicked: view.cancelTarget = null
+                    }
+                }
+            }
+        }
+    }
+
     // ---------- time is over ----------
     Rectangle {
         anchors.fill: parent
@@ -1469,6 +1589,51 @@ Item {
                         onClicked: view.timeOverVisible = false
                     }
                 }
+            }
+        }
+    }
+
+    // ---------- a newer version is out ----------
+    // A slim strip under the top bar, over the sky of the picture, so it never covers a booking or "Играть".
+    Glass {
+        z: 95
+        visible: view.newBuild !== "" && !view.newBuildLater && (view.page === "home" || view.page === "login")
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 96
+        width: Math.min(updateRow.implicitWidth + 40, parent.width - 48)
+        height: 66
+        color: Qt.rgba(0.11, 0.05, 0.20, 0.92)
+        border.color: Qt.rgba(1, 0.64, 0.3, 0.55)
+        RowLayout {
+            id: updateRow
+            anchors.fill: parent
+            anchors.leftMargin: 22
+            anchors.rightMargin: 10
+            spacing: 14
+            Text {
+                text: "Вышла новая версия INSID"
+                color: "white"
+                font.family: view.headFont
+                font.pixelSize: 18
+                font.weight: Font.DemiBold
+            }
+            Text {
+                text: "аккаунт и брони сохранятся"
+                color: "#d6c9ee"
+                font.pixelSize: 15
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+                Layout.maximumWidth: implicitWidth
+            }
+            PrimaryButton {
+                text: "Скачать"
+                onClicked: Qt.openUrlExternally(view.newBuildUrl)
+            }
+            GhostButton {
+                implicitHeight: 48
+                text: "Позже"
+                onClicked: view.newBuildLater = true
             }
         }
     }

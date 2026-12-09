@@ -124,6 +124,13 @@ jobs:
           mv INSID/chiaki.exe INSID/INSID.exe
           zip -qr INSID-Windows.zip INSID
 
+      - name: Build INSID installer
+        if: github.event_name == 'push' && github.ref == 'refs/heads/insid'
+        uses: Minionguyjpro/Inno-Setup-Action@v1.2.9
+        with:
+          path: "scripts/insid.iss"
+          options: /O+
+
       - name: Publish INSID download (release "latest")
         if: github.event_name == 'push' && github.ref == 'refs/heads/insid'
         shell: pwsh
@@ -132,7 +139,7 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag --repo $env:GITHUB_REPOSITORY 2>$null
           $global:LASTEXITCODE = 0
-          gh release create latest INSID-Windows.zip --repo $env:GITHUB_REPOSITORY --title "INSID для Windows" --notes "Сборка $env:GITHUB_SHA" --target $env:GITHUB_SHA
+          gh release create latest INSID-Setup.exe INSID-Windows.zip --repo $env:GITHUB_REPOSITORY --title "INSID для Windows" --notes "Сборка $env:GITHUB_SHA" --target $env:GITHUB_SHA
 
       - name: Upload chiaki-ng Artifact
         uses: actions/upload-artifact@v7

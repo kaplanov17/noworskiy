@@ -97,6 +97,9 @@ add_executable(chiaki WIN32
 		${SOURCE_FILES}
 )
 target_include_directories(chiaki PRIVATE include)
+# INSID: the commit this build was made from, so the app can tell when a newer one is out
+set(INSID_BUILD "$ENV{GITHUB_SHA}")
+target_compile_definitions(chiaki PRIVATE INSID_BUILD="${INSID_BUILD}")
 
 add_library(placebo-libav-impl src/libav_impl.c)
 target_link_libraries(placebo-libav-impl PkgConfig::LIBPLACEBO FFMPEG::avcodec FFMPEG::avutil FFMPEG::avformat)

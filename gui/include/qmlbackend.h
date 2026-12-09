@@ -98,6 +98,7 @@ class QmlBackend : public QObject
     Q_PROPERTY(int insidBookingId MEMBER insid_booking_id NOTIFY insidSessionChanged)
     Q_PROPERTY(int insidWarnSeconds MEMBER insid_warn_seconds NOTIFY insidSessionChanged)
     Q_PROPERTY(QString insidEndReason MEMBER insid_end_reason NOTIFY insidSessionChanged)
+    Q_PROPERTY(QString insidBuild READ insidBuild CONSTANT)
 
 public:
 
@@ -195,6 +196,10 @@ public:
     Q_INVOKABLE void connectToHost(int index, QString nickname = QString());
     // INSID: connection keys of the console registered on this computer (for the admin page)
     Q_INVOKABLE QString insidConsoleKeys() const;
+#ifndef INSID_BUILD
+#define INSID_BUILD ""
+#endif
+    QString insidBuild() const { return QStringLiteral(INSID_BUILD); }
     // INSID: connect to the console with the data the server returned for "Play"
     Q_INVOKABLE bool insidConnect(const QVariantMap &play);
     Q_INVOKABLE void copyText(const QString &text) const;
