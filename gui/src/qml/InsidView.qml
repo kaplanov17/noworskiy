@@ -33,6 +33,11 @@ Item {
     property bool toastError: false
     property bool timeOverVisible: false
     property bool keysSynced: false
+    property bool paymentsOn: false
+    property int waitingBookingId: 0
+    property string paymentUrl: ""
+    property string waitingSummary: ""
+    property real waitingSince: 0
 
     readonly property bool wide: width >= 980
     readonly property string headFont: Qt.fontFamilies().indexOf("Bahnschrift") >= 0 ? "Bahnschrift"
@@ -66,8 +71,9 @@ Item {
     }
 
     // ---------- server ----------
-    function api(method, path, body, onOk, onErr) {
-        busy = true;
+    function api(method, path, body, onOk, onErr, quiet) {
+        if (!quiet)
+            busy = true;
         let xhr = new XMLHttpRequest();
         xhr.open(method, Chiaki.settings.insidServer + "/api/v1" + path);
         xhr.setRequestHeader("Content-Type", "application/json");
@@ -77,7 +83,8 @@ Item {
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
                 return;
-            busy = false;
+            if (!quiet)
+                busy = false;
             let data = null;
             try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
             if (xhr.status >= 200 && xhr.status < 300) {
@@ -208,6 +215,7 @@ Item {
             slots = data.slots || [];
             pricePerHour = data.price_per_hour || 0;
             maxHours = data.max_hours || 12;
+            paymentsOn = !!data.payments;
             let days = dayList();
             if (days.indexOf(selectedDay) < 0) {
                 selectedDay = days.length ? days[0] : "";
@@ -229,6 +237,15 @@ Item {
         let s = slots[selectedIndex];
         let summary = selectionTitle();
         api("POST", "/bookings", {start: s.start, hours: selectedHours}, function(data) {
+            if (data.payment_url) {
+                // pay in the browser; the app checks the payment itself
+                paymentUrl = data.payment_url;
+                waitingSummary = summary;
+                waitingSince = Date.now();
+                waitingBookingId = data.booking.id;
+                Qt.openUrlExternally(paymentUrl);
+                return;
+            }
             selectedIndex = -1;
             page = "home";
             toast("Готово! Бронь: " + summary + ".", false);
@@ -387,6 +404,39 @@ Item {
         running: view.visible && view.page === "home"
         repeat: true
         onTriggered: view.refreshMe()
+    }
+    Timer {
+        interval: 3000
+        repeat: true
+        running: view.waitingBookingId > 0
+        onTriggered: {
+            if (Date.now() - view.waitingSince > 20 * 60 * 1000) {
+                view.waitingBookingId = 0;
+                view.toast("Оплата не пришла за 20 минут. Если деньги списались — напиши в поддержку.", true);
+                return;
+            }
+            let id = view.waitingBookingId;
+            view.api("GET", "/bookings/" + id, null, function(data) {
+                if (view.waitingBookingId !== id)
+                    return;
+                let st = data.booking.status;
+                if (st === "paid") {
+                    view.waitingBookingId = 0;
+                    view.selectedIndex = -1;
+                    view.page = "home";
+                    view.toast("Оплачено! Бронь: " + view.waitingSummary + ".", false);
+                    view.refreshMe();
+                } else if (st === "cancelled") {
+                    view.waitingBookingId = 0;
+                    view.toast("Оплата отменена. Время снова свободно.", true);
+                    view.loadSchedule();
+                } else if (st === "conflict") {
+                    view.waitingBookingId = 0;
+                    view.toast("Оплата прошла, но это время уже заняли. Напиши в поддержку — вернём деньги.", true);
+                    view.loadSchedule();
+                }
+            }, function() { }, true);
+        }
     }
     Timer {
         id: toastTimer
@@ -1260,9 +1310,78 @@ Item {
                     font.weight: Font.Bold
                 }
                 PrimaryButton {
-                    text: view.busy ? "Секунду…" : "Забронировать"
+                    text: view.busy ? "Секунду…" : (view.paymentsOn ? "Оплатить" : "Забронировать")
                     enabled: !view.busy
                     onClicked: view.book()
+                }
+            }
+        }
+    }
+
+    // ---------- waiting for the payment ----------
+    Rectangle {
+        anchors.fill: parent
+        z: 91
+        visible: view.waitingBookingId > 0
+        color: Qt.rgba(0.03, 0.01, 0.07, 0.80)
+        MouseArea { anchors.fill: parent }
+
+        Glass {
+            anchors.centerIn: parent
+            width: Math.min(560, parent.width - 48)
+            height: payColumn.implicitHeight + 72
+            color: Qt.rgba(0.11, 0.05, 0.20, 0.96)
+            border.color: Qt.rgba(1, 0.45, 0.6, 0.45)
+            ColumnLayout {
+                id: payColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 36
+                spacing: 14
+                BusyIndicator {
+                    running: view.waitingBookingId > 0
+                    Layout.preferredWidth: 56
+                    Layout.preferredHeight: 56
+                }
+                Text {
+                    text: "Ждём оплату"
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 34
+                    font.weight: Font.Bold
+                }
+                Text {
+                    text: view.waitingSummary
+                    color: "white"
+                    font.family: view.headFont
+                    font.pixelSize: 19
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: "Мы открыли страницу оплаты в браузере. Оплати там — бронь появится здесь сама. Время держим за тобой 15 минут."
+                    color: "#d6c9ee"
+                    font.pixelSize: 17
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+                RowLayout {
+                    Layout.topMargin: 8
+                    spacing: 12
+                    PrimaryButton {
+                        text: "Открыть оплату ещё раз"
+                        onClicked: Qt.openUrlExternally(view.paymentUrl)
+                    }
+                    GhostButton {
+                        implicitHeight: 48
+                        text: "Отмена"
+                        onClicked: {
+                            view.waitingBookingId = 0;
+                            view.loadSchedule();
+                        }
+                    }
                 }
             }
         }
