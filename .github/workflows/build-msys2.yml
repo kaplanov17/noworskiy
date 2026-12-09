@@ -13,7 +13,7 @@ on:
         default: "3be579e6c7f6b421d9ac3ab4860edc437c50b3eb"
 
 permissions:
-  contents: read
+  contents: write   # INSID: publishes the download for insid.kz as the "latest" release
 
 jobs:
   build-windows_x64-msys2:
@@ -115,6 +115,24 @@ jobs:
           RELEASE_PACKAGE_FILE="chiaki-ng-win_x64-MSYS2-portable-$CHIAKI_VERSION_MAJOR.$CHIAKI_VERSION_MINOR.$CHIAKI_VERSION_PATCH-test-build-${{ github.sha }}.zip"
           zip -r $RELEASE_PACKAGE_FILE chiaki-ng-Win
           echo "RELEASE_PACKAGE_PATH=${RELEASE_PACKAGE_FILE}" >> $GITHUB_ENV
+
+      - name: Package INSID for the website
+        if: github.event_name == 'push' && github.ref == 'refs/heads/insid'
+        run: |
+          rm -rf INSID INSID-Windows.zip
+          cp -r chiaki-ng-Win INSID
+          mv INSID/chiaki.exe INSID/INSID.exe
+          zip -qr INSID-Windows.zip INSID
+
+      - name: Publish INSID download (release "latest")
+        if: github.event_name == 'push' && github.ref == 'refs/heads/insid'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag --repo $env:GITHUB_REPOSITORY 2>$null
+          $global:LASTEXITCODE = 0
+          gh release create latest INSID-Windows.zip --repo $env:GITHUB_REPOSITORY --title "INSID для Windows" --notes "Сборка $env:GITHUB_SHA" --target $env:GITHUB_SHA
 
       - name: Upload chiaki-ng Artifact
         uses: actions/upload-artifact@v7
