@@ -32,6 +32,7 @@ Item {
     property string toastText: ""
     property bool toastError: false
     property bool timeOverVisible: false
+    property bool keysSynced: false
 
     readonly property bool wide: width >= 980
     readonly property string headFont: Qt.fontFamilies().indexOf("Bahnschrift") >= 0 ? "Bahnschrift"
@@ -155,9 +156,27 @@ Item {
     function refreshMe() {
         api("GET", "/me", null, function(data) {
             bookings = data.bookings || [];
-            if (data.user)
+            if (data.user) {
                 Chiaki.settings.insidEmail = data.user.email;
+                if (data.user.admin)
+                    syncConsoleKeys();
+            }
         });
+    }
+
+    // The owner's app hands the server the keys of the console registered on this computer,
+    // so the server can give them to players during their bookings.
+    function syncConsoleKeys() {
+        if (keysSynced)
+            return;
+        keysSynced = true;
+        let keys = Chiaki.insidConsoleKeys();
+        if (!keys)
+            return;
+        api("POST", "/console-keys", {keys: keys}, function(d) {
+            if (d.saved)
+                toast("Приставка «" + d.console + "» подключена к серверу. Теперь по брони можно играть.", false);
+        }, function(msg) { });
     }
 
     function canPlay(b) {
