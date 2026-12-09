@@ -222,7 +222,7 @@ Item {
             if (days.indexOf(selectedDay) < 0) {
                 selectedDay = days.length ? days[0] : "";
                 for (let i = 0; i < slots.length; i++) {
-                    if (slots[i].free) {
+                    if (slots[i].free || slots[i].no_saves) {
                         selectedDay = dayKey(slots[i].start);
                         break;
                     }
@@ -238,7 +238,7 @@ Item {
             return;
         let s = slots[selectedIndex];
         let summary = selectionTitle();
-        api("POST", "/bookings", {start: s.start, hours: selectedHours}, function(data) {
+        api("POST", "/bookings", {start: s.start, hours: selectedHours, without_saves: slotKind(s) === "nosave"}, function(data) {
             if (data.payment_url) {
                 // pay in the browser; the app checks the payment itself
                 paymentUrl = data.payment_url;
@@ -350,10 +350,27 @@ Item {
         return out;
     }
 
+    // own: with the player's saves; nosave: their profile is busy, another console without saves
+    function slotKind(s) {
+        return s.free ? "own" : (s.no_saves ? "nosave" : "busy");
+    }
+
+    function anyNoSaves() {
+        for (let i = 0; i < slots.length; i++)
+            if (!slots[i].free && slots[i].no_saves)
+                return true;
+        return false;
+    }
+
+    function selectionNoSaves() {
+        return selectedIndex >= 0 && selectedIndex < slots.length && slotKind(slots[selectedIndex]) === "nosave";
+    }
+
     function maxRun(i) {
         let n = 0;
+        let k = slotKind(slots[i]);
         for (let j = i; j < slots.length && n < maxHours; j++) {
-            if (!slots[j].free)
+            if (k === "busy" || slotKind(slots[j]) !== k)
                 break;
             if (j > i && slots[j].start !== slots[j - 1].end)
                 break;
@@ -1003,6 +1020,7 @@ Item {
                                 Chip {
                                     text: card.live ? "● идёт сейчас · осталось " + view.fmtDuration(card.modelData.end - view.nowTs)
                                                     : "через " + view.fmtDuration(card.modelData.start - view.nowTs) + " · " + view.hoursText(view.bookingHours(card.modelData))
+                                                      + (card.modelData.saves === false ? " · без сохранений" : "")
                                     textColor: card.live ? "#41e6ff" : "#dccff2"
                                     color: card.live ? Qt.rgba(0.25, 0.9, 1.0, 0.12) : Qt.rgba(1, 1, 1, 0.07)
                                 }
@@ -1179,20 +1197,23 @@ Item {
                                 readonly property var slot: view.slots[modelData]
                                 readonly property bool partial: slot.start < view.nowTs
                                 readonly property bool chosen: view.inSelection(modelData)
+                                readonly property string kind: view.slotKind(slot)
+                                readonly property bool open: kind !== "busy"
                                 width: hoursGrid.tileWidth
                                 height: 72
-                                enabled: slot.free && !view.busy
+                                enabled: open && !view.busy
                                 hoverEnabled: true
-                                HoverHandler { cursorShape: tile.slot.free ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                HoverHandler { cursorShape: tile.open ? Qt.PointingHandCursor : Qt.ArrowCursor }
                                 onClicked: view.selectSlot(modelData)
                                 background: Item {
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: 20
-                                        color: !tile.slot.free ? Qt.rgba(1, 1, 1, 0.025)
-                                                               : (tile.hovered ? Qt.rgba(1, 1, 1, 0.13) : Qt.rgba(1, 1, 1, 0.065))
+                                        color: !tile.open ? Qt.rgba(1, 1, 1, 0.025)
+                                                          : (tile.hovered ? Qt.rgba(1, 1, 1, 0.13) : Qt.rgba(1, 1, 1, 0.065))
                                         border.width: 1
-                                        border.color: Qt.rgba(1, 1, 1, tile.slot.free ? 0.12 : 0.05)
+                                        border.color: tile.kind === "nosave" ? Qt.rgba(1, 0.64, 0.3, 0.55)
+                                                                             : Qt.rgba(1, 1, 1, tile.open ? 0.12 : 0.05)
                                     }
                                     Rectangle {
                                         anchors.fill: parent
@@ -1212,15 +1233,15 @@ Item {
                                     Text {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: tile.partial ? "сейчас" : view.fmtTime(tile.slot.start)
-                                        color: tile.slot.free ? "white" : "#6d5a8e"
+                                        color: tile.open ? "white" : "#6d5a8e"
                                         font.family: view.headFont
                                         font.pixelSize: 22
                                         font.weight: Font.DemiBold
                                     }
                                     Text {
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        text: tile.slot.free ? tile.slot.price + " ₽" : "занято"
-                                        color: tile.chosen ? "white" : (tile.slot.free ? "#bfaedf" : "#5f4e7e")
+                                        text: tile.kind === "own" ? tile.slot.price + " ₽" : (tile.kind === "nosave" ? "без сохр." : "занято")
+                                        color: tile.chosen ? "white" : (tile.kind === "own" ? "#bfaedf" : (tile.kind === "nosave" ? "#ffa24c" : "#5f4e7e"))
                                         font.pixelSize: 14
                                     }
                                 }
@@ -1238,11 +1259,10 @@ Item {
                     Row {
                         spacing: 22
                         Repeater {
-                            model: [
-                                { label: "свободно", kind: 0 },
-                                { label: "выбрано", kind: 1 },
-                                { label: "занято", kind: 2 }
-                            ]
+                            model: view.anyNoSaves()
+                                   ? [ { label: "свободно", kind: 0 }, { label: "выбрано", kind: 1 },
+                                       { label: "без сохранений", kind: 3 }, { label: "занято", kind: 2 } ]
+                                   : [ { label: "свободно", kind: 0 }, { label: "выбрано", kind: 1 }, { label: "занято", kind: 2 } ]
                             delegate: Row {
                                 required property var modelData
                                 spacing: 8
@@ -1251,9 +1271,9 @@ Item {
                                     height: 18
                                     radius: 6
                                     anchors.verticalCenter: parent.verticalCenter
-                                    color: modelData.kind === 1 ? "#ff5c6a" : Qt.rgba(1, 1, 1, modelData.kind === 0 ? 0.12 : 0.04)
+                                    color: modelData.kind === 1 ? "#ff5c6a" : Qt.rgba(1, 1, 1, modelData.kind === 0 || modelData.kind === 3 ? 0.12 : 0.04)
                                     border.width: 1
-                                    border.color: Qt.rgba(1, 1, 1, 0.14)
+                                    border.color: modelData.kind === 3 ? Qt.rgba(1, 0.64, 0.3, 0.7) : Qt.rgba(1, 1, 1, 0.14)
                                 }
                                 Text {
                                     text: modelData.label
@@ -1297,8 +1317,10 @@ Item {
                         Layout.fillWidth: true
                     }
                     Text {
-                        text: view.hoursText(view.selectedHours) + " · время идёт с начала брони"
-                        color: "#bfaedf"
+                        text: view.selectionNoSaves()
+                              ? view.hoursText(view.selectedHours) + " · без сохранений: твой профиль в эти часы занят"
+                              : view.hoursText(view.selectedHours) + " · время идёт с начала брони"
+                        color: view.selectionNoSaves() ? "#ffa24c" : "#bfaedf"
                         font.pixelSize: 15
                         elide: Text.ElideRight
                         Layout.fillWidth: true
