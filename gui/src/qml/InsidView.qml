@@ -181,7 +181,9 @@ Item {
         if (!keys)
             return;
         api("POST", "/console-keys", {keys: keys}, function(d) {
-            if (d.saved)
+            if (d.saved && d.profile)
+                toast("Профиль «" + d.profile + "» на приставке «" + d.console + "» добавлен. Его получит следующий новый игрок — со своими сохранениями.", false);
+            else if (d.saved)
                 toast("Приставка «" + d.console + "» подключена к серверу. Теперь по брони можно играть.", false);
         }, function(msg) { });
     }
