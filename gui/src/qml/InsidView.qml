@@ -17,7 +17,8 @@ Item {
     property string page: Chiaki.settings.insidToken ? "home" : "login"
     property bool busy: false
     property bool registerMode: false
-    property bool codeStep: false         // registration: waiting for the code from the email
+    property bool codeStep: false         // registration / new password: waiting for the code from the email
+    property bool resetMode: false        // "Забыли пароль?": set a new password with a code from the email
     property string codeEmail: ""
     property int resendLeft: 0            // seconds until "send the code again" works
 
@@ -91,6 +92,15 @@ Item {
 
     // No e-mail sending yet: a password is reset by support, so send the player there.
     function forgotPassword() {
+        resetMode = true;
+        registerMode = false;
+        codeStep = false;
+        toastText = "";
+        emailField.input.forceActiveFocus();
+    }
+
+    // the server has no mailbox set up: send the player to support as before
+    function forgotViaSupport() {
         let sup = info.support || {};
         if (sup.telegram_url)
             Qt.openUrlExternally(sup.telegram_url);
@@ -99,6 +109,55 @@ Item {
         else
             Qt.openUrlExternally(Chiaki.settings.insidServer + "/contacts");
         toast("Напиши нам почту от аккаунта — поможем сбросить пароль.", false);
+    }
+
+    function doReset() {
+        let email = emailField.input.text.trim();
+        if (!email) {
+            toast("Введи почту от аккаунта.", true);
+            return;
+        }
+        let body = {email: email};
+        if (codeStep) {
+            let code = codeField.input.text.replace(/\D/g, "");
+            if (code.length !== 6) {
+                toast("Введи 6 цифр из письма.", true);
+                return;
+            }
+            if (passwordField.input.text.length < 6) {
+                toast("Пароль должен быть не короче 6 символов.", true);
+                return;
+            }
+            if (passwordField.input.text !== password2Field.input.text) {
+                toast("Пароли не совпадают.", true);
+                return;
+            }
+            body.code = code;
+            body.password = passwordField.input.text;
+        }
+        api("POST", "/password-reset", body, function(data) {
+            if (data.need_code) {
+                passwordField.input.text = "";
+                password2Field.input.text = "";
+                showCodeStep(data);
+                return;
+            }
+            Chiaki.settings.insidToken = data.token;
+            Chiaki.settings.insidEmail = data.user.email;
+            passwordField.input.text = "";
+            password2Field.input.text = "";
+            codeField.input.text = "";
+            codeStep = false;
+            resetMode = false;
+            page = "home";
+            refreshMe();
+            toast("Пароль изменён. На других устройствах войди заново с новым паролем.", false);
+        }, function(msg, status) {
+            if (status === 503)
+                forgotViaSupport();
+            else
+                toast(msg, true);
+        });
     }
 
     function loadInfo() {
@@ -252,6 +311,10 @@ Item {
     }
 
     function doAuth() {
+        if (resetMode) {
+            doReset();
+            return;
+        }
         let email = emailField.input.text.trim();
         let password = passwordField.input.text;
         if (!email || !password) {
@@ -311,6 +374,11 @@ Item {
     function resendCode() {
         if (resendLeft > 0 || busy)
             return;
+        if (resetMode) {
+            api("POST", "/password-reset", {email: emailField.input.text.trim()},
+                function(data) { if (data.need_code) showCodeStep(data); });
+            return;
+        }
         api("POST", "/register", {email: emailField.input.text.trim(), password: passwordField.input.text},
             function(data) { if (data.need_code) showCodeStep(data); });
     }
@@ -1051,15 +1119,18 @@ Item {
                 spacing: 14
 
                 Text {
-                    text: view.codeStep ? "Проверь почту" : (view.registerMode ? "Создай аккаунт" : "С возвращением")
+                    text: view.codeStep ? "Проверь почту" : (view.resetMode ? "Новый пароль" : (view.registerMode ? "Создай аккаунт" : "С возвращением"))
                     color: "white"
                     font.family: view.headFont
                     font.pixelSize: 32
                     font.weight: Font.Bold
                 }
                 Text {
-                    text: view.codeStep ? "Мы отправили код из 6 цифр на " + view.codeEmail + ". Введи его ниже — и можно выбирать время."
-                          : (view.registerMode ? "Почта, пароль и код из письма — и можно выбирать время." : "Войди, чтобы бронировать время и играть.")
+                    text: view.codeStep
+                          ? (view.resetMode ? "Мы отправили код из 6 цифр на " + view.codeEmail + ". Введи его и придумай новый пароль."
+                                            : "Мы отправили код из 6 цифр на " + view.codeEmail + ". Введи его ниже — и можно выбирать время.")
+                          : (view.resetMode ? "Введи почту от аккаунта — пришлём код, чтобы задать новый пароль."
+                             : (view.registerMode ? "Почта, пароль и код из письма — и можно выбирать время." : "Войди, чтобы бронировать время и играть."))
                     color: "#bfaedf"
                     font.family: view.bodyFont
                     font.pixelSize: 16
@@ -1077,26 +1148,6 @@ Item {
                     onAccepted: passwordField.input.forceActiveFocus()
                 }
                 Field {
-                    id: passwordField
-                    visible: !view.codeStep
-                    Layout.fillWidth: true
-                    placeholder: "Пароль"
-                    echoMode: TextInput.Password
-                    revealable: true
-                    nextItem: view.registerMode ? password2Field.input : emailField.input
-                    onAccepted: view.registerMode ? password2Field.input.forceActiveFocus() : view.doAuth()
-                }
-                Field {
-                    id: password2Field
-                    visible: view.registerMode && !view.codeStep
-                    Layout.fillWidth: true
-                    placeholder: "Пароль ещё раз"
-                    echoMode: TextInput.Password
-                    revealable: true
-                    nextItem: emailField.input
-                    onAccepted: view.doAuth()
-                }
-                Field {
                     id: codeField
                     visible: view.codeStep
                     Layout.fillWidth: true
@@ -1104,14 +1155,36 @@ Item {
                     inputMethodHints: Qt.ImhDigitsOnly
                     input.maximumLength: 7
                     input.font.letterSpacing: 6
-                    nextItem: codeField.input
+                    nextItem: view.resetMode ? passwordField.input : codeField.input
+                    onAccepted: view.resetMode ? passwordField.input.forceActiveFocus() : view.doAuth()
+                }
+                Field {
+                    id: passwordField
+                    visible: view.resetMode ? view.codeStep : !view.codeStep
+                    Layout.fillWidth: true
+                    placeholder: view.resetMode ? "Новый пароль" : "Пароль"
+                    echoMode: TextInput.Password
+                    revealable: true
+                    nextItem: (view.registerMode || view.resetMode) ? password2Field.input : emailField.input
+                    onAccepted: (view.registerMode || view.resetMode) ? password2Field.input.forceActiveFocus() : view.doAuth()
+                }
+                Field {
+                    id: password2Field
+                    visible: view.resetMode ? view.codeStep : (view.registerMode && !view.codeStep)
+                    Layout.fillWidth: true
+                    placeholder: "Пароль ещё раз"
+                    echoMode: TextInput.Password
+                    revealable: true
+                    nextItem: emailField.input
                     onAccepted: view.doAuth()
                 }
                 PrimaryButton {
                     big: true
                     Layout.fillWidth: true
                     Layout.topMargin: 6
-                    text: view.busy ? "Секунду…" : (view.codeStep ? "Подтвердить" : (view.registerMode ? "Получить код" : "Войти"))
+                    text: view.busy ? "Секунду…"
+                          : (view.resetMode ? (view.codeStep ? "Сменить пароль" : "Получить код")
+                             : (view.codeStep ? "Подтвердить" : (view.registerMode ? "Получить код" : "Войти")))
                     enabled: !view.busy
                     onClicked: view.doAuth()
                 }
@@ -1126,7 +1199,7 @@ Item {
                     TapHandler { onTapped: view.resendCode() }
                 }
                 Text {
-                    visible: !view.registerMode
+                    visible: !view.registerMode && !view.resetMode
                     Layout.alignment: Qt.AlignHCenter
                     text: "Забыли пароль?"
                     color: forgotHover.hovered ? "white" : "#bfaedf"
@@ -1139,7 +1212,8 @@ Item {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 4
                     text: view.codeStep ? "Ошибся в почте? <b>Изменить</b>"
-                          : (view.registerMode ? "Уже есть аккаунт? <b>Войти</b>" : "Нет аккаунта? <b>Создать</b>")
+                          : (view.resetMode ? "Вспомнил пароль? <b>Войти</b>"
+                             : (view.registerMode ? "Уже есть аккаунт? <b>Войти</b>" : "Нет аккаунта? <b>Создать</b>"))
                     textFormat: Text.StyledText
                     color: "#dccff2"
                     font.pixelSize: 16
@@ -1148,6 +1222,11 @@ Item {
                         onTapped: {
                             if (view.codeStep) {
                                 view.leaveCodeStep();
+                                return;
+                            }
+                            if (view.resetMode) {
+                                view.resetMode = false;
+                                view.toastText = "";
                                 return;
                             }
                             view.registerMode = !view.registerMode;
