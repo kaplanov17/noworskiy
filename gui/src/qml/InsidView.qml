@@ -924,6 +924,34 @@ Item {
             GradientStop { position: 1.0; color: "#1a0b30" }
         }
     }
+    // home screen: an evening bay with palms at the bottom, so the sides of a wide window are not empty.
+    // It stays put while the page scrolls over it and fades into the dark at the top.
+    Item {
+        visible: view.page === "home"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: Math.max(parent.height * 0.56, 400)
+        Image {
+            anchors.fill: parent
+            source: "insid/insid-bay.svg"
+            sourceSize.width: 1920
+            sourceSize.height: 900
+            fillMode: Image.PreserveAspectCrop
+            verticalAlignment: Image.AlignBottom
+            smooth: true
+            opacity: 0.85
+        }
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#0e0720" }
+                GradientStop { position: 0.3; color: Qt.rgba(0.055, 0.027, 0.125, 0.96) }
+                GradientStop { position: 0.62; color: Qt.rgba(0.055, 0.027, 0.125, 0.45) }
+                GradientStop { position: 1.0; color: Qt.rgba(0.055, 0.027, 0.125, 0.2) }
+            }
+        }
+    }
     Image {
         visible: view.page === "login"
         anchors.fill: parent
@@ -1751,7 +1779,11 @@ Item {
                                     }
                                     Text {
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        text: tile.kind === "own" ? tile.slot.price + " ₽" : (tile.kind === "nosave" ? "без сохр." : "занято")
+                                        // a chosen hour shows its price with the discount for the whole booking (2 h: 150 -> 142)
+                                        text: tile.kind === "own"
+                                              ? (tile.chosen ? Math.floor(tile.slot.price * (100 - view.discountFor(view.selectedHours)) / 100)
+                                                             : tile.slot.price) + " ₽"
+                                              : (tile.kind === "nosave" ? "без сохр." : "занято")
                                         color: tile.chosen ? "white" : (tile.kind === "own" ? "#bfaedf" : (tile.kind === "nosave" ? "#ffa24c" : "#5f4e7e"))
                                         font.pixelSize: 14
                                     }
