@@ -86,6 +86,18 @@ Item {
         loadInfo();
     }
 
+    // No e-mail sending yet: a password is reset by support, so send the player there.
+    function forgotPassword() {
+        let sup = info.support || {};
+        if (sup.telegram_url)
+            Qt.openUrlExternally(sup.telegram_url);
+        else if (sup.email)
+            Qt.openUrlExternally("mailto:" + sup.email + "?subject=" + encodeURIComponent("INSID: сброс пароля"));
+        else
+            Qt.openUrlExternally(Chiaki.settings.insidServer + "/contacts");
+        toast("Напиши нам почту от аккаунта — поможем сбросить пароль.", false);
+    }
+
     function loadInfo() {
         api("GET", "/info", null, function(d) {
             info = d;
@@ -708,6 +720,7 @@ Item {
         property alias inputMethodHints: fieldInput.inputMethodHints
         property Item nextItem: null
         property string placeholder: ""
+        property bool revealable: false      // password field with a "Показать" switch
         signal accepted()
         implicitHeight: 56
         radius: 18
@@ -719,7 +732,7 @@ Item {
             id: fieldInput
             anchors.fill: parent
             anchors.leftMargin: 20
-            anchors.rightMargin: 20
+            anchors.rightMargin: fld.revealable ? 104 : 20
             verticalAlignment: TextInput.AlignVCenter
             color: "white"
             selectionColor: "#ff3d7f"
@@ -738,6 +751,19 @@ Item {
             color: "#8f7cb3"
             font.pixelSize: 18
             visible: fieldInput.text.length === 0
+        }
+        Text {
+            visible: fld.revealable
+            anchors.right: parent.right
+            anchors.rightMargin: 18
+            anchors.verticalCenter: parent.verticalCenter
+            text: fieldInput.echoMode === TextInput.Password ? "Показать" : "Скрыть"
+            color: revealHover.hovered ? "white" : "#bfaedf"
+            font.pixelSize: 15
+            HoverHandler { id: revealHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler {
+                onTapped: fieldInput.echoMode = fieldInput.echoMode === TextInput.Password ? TextInput.Normal : TextInput.Password
+            }
         }
     }
 
@@ -968,6 +994,7 @@ Item {
                     Layout.fillWidth: true
                     placeholder: "Пароль"
                     echoMode: TextInput.Password
+                    revealable: true
                     nextItem: view.registerMode ? password2Field.input : emailField.input
                     onAccepted: view.registerMode ? password2Field.input.forceActiveFocus() : view.doAuth()
                 }
@@ -977,6 +1004,7 @@ Item {
                     Layout.fillWidth: true
                     placeholder: "Пароль ещё раз"
                     echoMode: TextInput.Password
+                    revealable: true
                     nextItem: emailField.input
                     onAccepted: view.doAuth()
                 }
@@ -987,6 +1015,16 @@ Item {
                     text: view.busy ? "Секунду…" : (view.registerMode ? "Создать аккаунт" : "Войти")
                     enabled: !view.busy
                     onClicked: view.doAuth()
+                }
+                Text {
+                    visible: !view.registerMode
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Забыли пароль?"
+                    color: forgotHover.hovered ? "white" : "#bfaedf"
+                    font.pixelSize: 15
+                    font.underline: true
+                    HoverHandler { id: forgotHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: view.forgotPassword() }
                 }
                 Text {
                     Layout.alignment: Qt.AlignHCenter
