@@ -969,6 +969,12 @@ void StreamSession::HandleMouseDelta(double dx, double dy)
 		insid_input->HandleMouseDelta(dx, dy);
 }
 
+void StreamSession::InsidTapButton(uint32_t button)
+{
+	if(insid_input)
+		insid_input->TapButton(button);
+}
+
 void StreamSession::InsidReleaseAll()
 {
 	if(!insid_input)
@@ -1361,6 +1367,11 @@ void StreamSession::DpadSendFeedbackState()
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
+	if(insid_input)
+	{
+		// INSID: players can't open the console's home menu or share/capture from the owner's account
+		state.buttons &= ~(uint32_t)(CHIAKI_CONTROLLER_BUTTON_PS | CHIAKI_CONTROLLER_BUTTON_SHARE);
+	}
 	chiaki_session_set_controller_state(&session, &state);
 }
 
@@ -1424,6 +1435,11 @@ void StreamSession::SendFeedbackState()
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
+	if(insid_input)
+	{
+		// INSID: players can't open the console's home menu or share/capture from the owner's account
+		state.buttons &= ~(uint32_t)(CHIAKI_CONTROLLER_BUTTON_PS | CHIAKI_CONTROLLER_BUTTON_SHARE);
+	}
 	chiaki_session_set_controller_state(&session, &state);
 }
 

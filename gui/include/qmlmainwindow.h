@@ -5,6 +5,8 @@
 
 #include <QMutex>
 #include <QAtomicInteger>
+#include <QElapsedTimer>
+#include <QTimer>
 #include <QWindow>
 #include <QQuickWindow>
 #include <QLoggingCategory>
@@ -69,6 +71,8 @@ class QmlMainWindow : public QWindow
     Q_PROPERTY(int runtimeRendererBackend READ runtimeRendererBackend CONSTANT)
     Q_PROPERTY(double queueDepthAverage READ queueDepthAverage NOTIFY queueDepthAverageChanged)
     Q_PROPERTY(double pendingFrameAge READ pendingFrameAge NOTIFY pendingFrameAgeChanged)
+    // INSID: how far the Esc key has been held (0..1); at 1 the in-game menu opens
+    Q_PROPERTY(double insidEscProgress READ insidEscProgress NOTIFY insidEscProgressChanged)
 
 public:
     enum class UpdateRequestReason {
@@ -155,6 +159,9 @@ public:
     Q_INVOKABLE void setStatsOverlayActive(bool active);
     Q_INVOKABLE void noteLoadingTransitionComplete();
     Q_INVOKABLE void presentStartupWarmupFrame(unsigned width, unsigned height, bool hdr);
+    // INSID: give the mouse cursor back to the player (menu button and Ctrl+Alt)
+    Q_INVOKABLE void insidFreeCursor();
+    double insidEscProgress() const { return insid_esc_progress; }
     void armVerbosePlaceboQuietWindow();
     bool startupWarmupFrameActive() const { return startup_warmup_frame_active; }
 
@@ -184,6 +191,8 @@ signals:
     void pendingFrameAgeChanged();
     void loadingTransitionCompleteChanged();
     void statsOverlayActiveChanged();
+    void insidEscProgressChanged();
+    void insidMenuRequested();
 
 private:
     friend class BufferedPlaybackPacerThread;
@@ -322,6 +331,14 @@ private:
     RenderBackend render_backend = RenderBackend::Vulkan;
     int grab_input = 0;
     bool insid_mouse_captured = false;
+    // Esc: a short press pauses the game, holding it for 3 seconds opens the INSID menu
+    bool insid_esc_down = false;
+    bool insid_esc_fired = false;
+    double insid_esc_progress = 0.0;
+    QElapsedTimer insid_esc_clock;
+    QTimer *insid_esc_timer = nullptr;
+    bool insidHandleKey(QKeyEvent *event);
+    void insidEscReset();
     InsidRawMouse *insid_raw_mouse = nullptr;
     int dropped_frames = 0;
     bool is_window_adjustable = false;

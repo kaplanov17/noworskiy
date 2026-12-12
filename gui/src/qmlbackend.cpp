@@ -1261,24 +1261,10 @@ bool QmlBackend::closeRequested()
     if (!session)
         return true;
 
-    bool stop = true;
-    if (session->IsConnected()) {
-        switch (settings->GetDisconnectAction()) {
-        case DisconnectAction::Ask:
-            stop = false;
-            emit sessionStopDialogRequested();
-            break;
-        case DisconnectAction::AlwaysSleep:
-            session->GoToBed();
-            break;
-        default:
-            break;
-        }
-    }
-
-    if (stop)
-        session->Stop();
-
+    // INSID: closing the window during a game (Alt+F4, the X button) shows "the game is closing",
+    // puts the console to sleep and then closes the app. No question about sleep mode:
+    // the console always goes to sleep after a game.
+    emit sessionStopDialogRequested();
     return false;
 }
 

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "qmlmainwindow.h"
 #include "qmlbackend.h"
 #include "qmlsvgprovider.h"
@@ -7667,50 +7668,101 @@ void QmlMainWindow::render()
 
 bool QmlMainWindow::handleShortcut(QKeyEvent *event)
 {
-    // While playing in INSID mode, keep Ctrl+letter shortcuts from firing by accident;
-    // only the menu (Ctrl+O) and fullscreen (F11) shortcuts stay active.
-    if (insid_mouse_captured && event->key() != Qt::Key_O && event->key() != Qt::Key_F11)
+    // INSID: chiaki's own shortcuts (stream menu, stretch, zoom, mute, quit) are gone,
+    // so players can't reach chiaki's settings. Only the window mode stays: F11 and Alt+Enter.
+    if (event->isAutoRepeat())
         return false;
-    if (event->modifiers() == Qt::NoModifier) {
-        switch (event->key()) {
-        case Qt::Key_F11:
-            if (windowState() != Qt::WindowFullScreen)
-                fullscreenTime();
-            else
-                normalTime();
-            return true;
-        default:
-            break;
+    const bool f11 = event->key() == Qt::Key_F11 && event->modifiers() == Qt::NoModifier;
+    const bool alt_enter = (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
+        && (event->modifiers() & Qt::AltModifier);
+    if (f11 || alt_enter) {
+        if (windowState() != Qt::WindowFullScreen)
+            fullscreenTime();
+        else
+            normalTime();
+        return true;
+    }
+    return false;
+}
+
+void QmlMainWindow::insidFreeCursor()
+{
+    insidReleaseMouse();
+}
+
+void QmlMainWindow::insidEscReset()
+{
+    insid_esc_down = false;
+    insid_esc_fired = false;
+    if (insid_esc_timer)
+        insid_esc_timer->stop();
+    if (insid_esc_progress != 0.0) {
+        insid_esc_progress = 0.0;
+        emit insidEscProgressChanged();
+    }
+}
+
+static constexpr qint64 INSID_ESC_HOLD_MS = 3000;   // hold Esc this long to open the menu
+static constexpr qint64 INSID_ESC_TAP_MS = 450;     // shorter than this is an ordinary Esc for the game
+
+// Keys that belong to INSID itself while a game is on the screen.
+// Returns true when the key was used here and must not reach the game.
+bool QmlMainWindow::insidHandleKey(QKeyEvent *event)
+{
+    const bool press = event->type() == QEvent::KeyPress;
+
+    // Ctrl+Alt: free the cursor (like other cloud gaming apps)
+    if (press && !event->isAutoRepeat()
+        && ((event->key() == Qt::Key_Alt && (event->modifiers() & Qt::ControlModifier))
+            || (event->key() == Qt::Key_Control && (event->modifiers() & Qt::AltModifier)))) {
+        insidReleaseMouse();
+        return true;
+    }
+
+    if (event->key() != Qt::Key_Escape)
+        return false;
+    if (event->isAutoRepeat())
+        return true;
+
+    if (press) {
+        insid_esc_down = true;
+        insid_esc_fired = false;
+        insid_esc_clock.start();
+        if (!insid_esc_timer) {
+            insid_esc_timer = new QTimer(this);
+            insid_esc_timer->setInterval(16);
+            connect(insid_esc_timer, &QTimer::timeout, this, [this]() {
+                if (!insid_esc_down)
+                    return;
+                const qint64 held = insid_esc_clock.elapsed();
+                // the bar appears only after a short delay, so a normal Esc does not flash it
+                const double p = held < INSID_ESC_TAP_MS ? 0.0 : std::min(1.0, double(held - INSID_ESC_TAP_MS) / double(INSID_ESC_HOLD_MS - INSID_ESC_TAP_MS));
+                if (p != insid_esc_progress) {
+                    insid_esc_progress = p;
+                    emit insidEscProgressChanged();
+                }
+                if (held >= INSID_ESC_HOLD_MS && !insid_esc_fired) {
+                    insid_esc_fired = true;
+                    insid_esc_timer->stop();
+                    insid_esc_progress = 0.0;
+                    emit insidEscProgressChanged();
+                    insidReleaseMouse();
+                    emit insidMenuRequested();
+                }
+            });
         }
+        insid_esc_timer->start();
+        return true;
     }
 
-    if (!event->modifiers().testFlag(Qt::ControlModifier))
-        return false;
-
-    switch (event->key()) {
-    case Qt::Key_S:
-        if (has_video)
-            setVideoMode(videoMode() == VideoMode::Stretch ? VideoMode::Normal : VideoMode::Stretch);
-        return true;
-    case Qt::Key_Z:
-        if (has_video)
-            setVideoMode(videoMode() == VideoMode::Zoom ? VideoMode::Normal : VideoMode::Zoom);
-        return true;
-    case Qt::Key_M:
-        if (session)
-            session->ToggleMute();
-        return true;
-    case Qt::Key_O:
-        emit menuRequested();
-        return true;
-    case Qt::Key_Q:
-#ifndef Q_OS_MACOS
-        close();
-#endif
-        return true;
-    default:
-        return false;
-    }
+    // release
+    const bool was_down = insid_esc_down;
+    const bool fired = insid_esc_fired;
+    const qint64 held = insid_esc_clock.isValid() ? insid_esc_clock.elapsed() : 0;
+    insidEscReset();
+    if (was_down && !fired && held < INSID_ESC_TAP_MS && session)
+        session->InsidTapButton(CHIAKI_CONTROLLER_BUTTON_OPTIONS);
+    return true;
 }
 
 bool QmlMainWindow::amdCard() const
@@ -7822,7 +7874,12 @@ bool QmlMainWindow::event(QEvent *event)
     case QEvent::KeyPress:
         if (handleShortcut(static_cast<QKeyEvent*>(event)))
             return true;
+        [[fallthrough]];
     case QEvent::KeyRelease:
+        if (session && !grab_input && session->InsidMouseMode()
+            && static_cast<QKeyEvent*>(event)->spontaneous()
+            && insidHandleKey(static_cast<QKeyEvent*>(event)))
+            return true;
         if (session && !grab_input) {
             QKeyEvent *e = static_cast<QKeyEvent*>(event);
             if (!e->spontaneous()) {
@@ -7855,6 +7912,7 @@ bool QmlMainWindow::event(QEvent *event)
     case QEvent::Hide:
         // Alt+Tab, Win key, minimizing: give the mouse back and let go of every key
         insidReleaseMouse();
+        insidEscReset();
         break;
     case QEvent::Close:
         if (!backend->closeRequested()) {

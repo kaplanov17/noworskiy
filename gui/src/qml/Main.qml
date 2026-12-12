@@ -140,9 +140,14 @@ Item {
     }
 
     property bool classicMode: false
+    // INSID: set by the home screen when the signed-in account is the owner's (admin)
+    property bool insidAdmin: false
 
     function toggleClassicView() {
         if (Chiaki.session)
+            return;
+        // the console list (chiaki's own screens) is only for the owner, players can't open it
+        if (!insidAdmin && !classicMode)
             return;
         classicMode = !classicMode;
         stack.replace(stack.get(0), classicMode ? classicViewComponent : mainViewComponent, {}, StackView.Immediate);

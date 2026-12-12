@@ -1,0 +1,90 @@
+// INSID: full-screen splash — "the game is starting" / "the game is closing" / start errors.
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+
+Item {
+    id: splash
+    property string title: ""
+    property string subtitle: ""
+    property bool busy: true
+    Rectangle { anchors.fill: parent; color: "#1a0f2e" }
+    Image {
+        anchors.fill: parent
+        source: "insid/insid-dusk.svg"
+        sourceSize.width: 1920
+        sourceSize.height: 1080
+        fillMode: Image.PreserveAspectCrop
+        smooth: true
+    }
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(0.07, 0.03, 0.16, 0.35) }
+            GradientStop { position: 0.5; color: Qt.rgba(0.07, 0.03, 0.16, 0.55) }
+            GradientStop { position: 1.0; color: Qt.rgba(0.07, 0.03, 0.16, 0.25) }
+        }
+    }
+    Column {
+        anchors.centerIn: parent
+        spacing: 0
+        Image {
+            anchors.horizontalCenter: parent.horizontalCenter
+            source: "insid/insid-logo3.svg"
+            width: 132
+            height: 132
+            sourceSize.width: 264
+            sourceSize.height: 264
+            smooth: true
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            topPadding: 18
+            text: "INSID"
+            color: "white"
+            font.pixelSize: 26
+            font.letterSpacing: 9
+            font.weight: Font.Bold
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            topPadding: 6
+            text: "GTA VI"
+            color: "white"
+            style: Text.Raised
+            styleColor: Qt.rgba(0.55, 0.12, 0.45, 0.6)
+            font.pixelSize: 64
+            font.weight: Font.Black
+            font.letterSpacing: 2
+        }
+        Item { width: 1; height: 34 }
+        BusyIndicator {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 64
+            height: 64
+            running: splash.busy && splash.visible
+            visible: splash.busy
+            Material.accent: "#ffb15c"
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            topPadding: 22
+            text: splash.title
+            color: "white"
+            font.pixelSize: 30
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            topPadding: 10
+            width: Math.min(splash.width - 80, 760)
+            text: splash.subtitle
+            visible: text !== ""
+            color: Qt.rgba(1, 1, 1, 0.9)
+            font.pixelSize: 20
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+        }
+    }
+}

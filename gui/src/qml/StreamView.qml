@@ -141,141 +141,128 @@ Item {
         }
     }
 
-    Rectangle {
+    Item {
         id: loadingView
         anchors.fill: parent
-        color: "black"
-        opacity: sessionError || sessionLoading || (Chiaki.settings.audioVideoDisabled & 0x02) ? 1.0 : 0.0
+        opacity: sessionError || sessionLoading ? 1.0 : 0.0
         visible: opacity
 
-        Behavior on opacity { NumberAnimation { duration: 250 } }
+        Behavior on opacity { NumberAnimation { duration: 350 } }
 
-        Item {
-            anchors {
-                top: parent.verticalCenter
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-            }
+        InsidSplash {
+            anchors.fill: parent
+            busy: sessionLoading && !sessionError
+            title: sessionError ? (errorTitleLabel.text || "Не получилось запустить игру") : "Игра запускается…"
+            subtitle: sessionError ? errorTextLabel.text : "Приятной игры!"
+        }
 
-            BusyIndicator {
-                id: spinner
-                anchors.centerIn: parent
-                width: 70
-                height: width
-                visible: sessionLoading
-                running: sessionLoading
-            }
-
-            Label {
-                anchors {
-                    top: spinner.bottom
-                    horizontalCenter: spinner.horizontalCenter
-                    topMargin: 30
-                }
-                text: {
-                    if(Chiaki.settings.dpadTouchEnabled)
-                    {
-                        if(Chiaki.settings.audioVideoDisabled == 0x01)
-                            qsTr("Audio Disabled in settings\n") + qsTr("Press %1 to open stream menu").arg(Chiaki.controllers.length ? Chiaki.settings.stringForStreamMenuShortcut() : "Ctrl+O") + "\n" + qsTr("Press %1 to toggle between regular dpad and dpad touch").arg(Chiaki.settings.stringForDpadShortcut())
-                        else
-                            qsTr("Press %1 to open stream menu").arg(Chiaki.controllers.length ? Chiaki.settings.stringForStreamMenuShortcut() : "Ctrl+O") + "\n" + qsTr("Press %1 to toggle between regular dpad and dpad touch").arg(Chiaki.settings.stringForDpadShortcut())
-                    }
-                    else
-                    {
-                        if(Chiaki.settings.audioVideoDisabled == 0x01)
-                            qsTr("Audio Disabled in settings\n") + qsTr("Press %1 to open stream menu").arg(Chiaki.controllers.length ? Chiaki.settings.stringForStreamMenuShortcut() : "Ctrl+O")
-                        else
-                            qsTr("Press %1 to open stream menu").arg(Chiaki.controllers.length ? Chiaki.settings.stringForStreamMenuShortcut() : "Ctrl+O")
-                    }
-                }
-                visible: sessionLoading
-            }
-
-            Label {
-                id: audioVideoDisabledTitleLabel
-                anchors {
-                    bottom: spinner.top
-                    horizontalCenter: spinner.horizontalCenter
-                }
-                text: (Chiaki.settings.audioVideoDisabled & 0x01) ? qsTr("Audio and Video Disabled") : qsTr("Video Disabled")
-                font.pixelSize: 24
-                visible: !sessionLoading && !sessionError && (Chiaki.settings.audioVideoDisabled & 0x02)
-            }
-
-            Label {
-                id: audioVideoDisabledTextLabel
-                anchors {
-                    top: audioVideoDisabledTitleLabel.bottom
-                    horizontalCenter: audioVideoDisabledTitleLabel.horizontalCenter
-                    topMargin: 10
-                }
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 20
-                text: (Chiaki.settings.audioVideoDisabled & 0x01) ? qsTr("You have disabled audio and video in your settings.\nTo re-enable change Audio/Video to Audio and Video Enabled in the General tab of the settings.") : qsTr("You have disabled video in your settings.\nTo re-enable change Audio/Video to Audio and Video Enabled in the General tab of the settings.")
-                visible: !sessionLoading && !sessionError && (Chiaki.settings.audioVideoDisabled & 0x02)
-            }
-
-            Label {
-                id: errorTitleLabel
-                anchors {
-                    bottom: spinner.top
-                    horizontalCenter: spinner.horizontalCenter
-                }
-                font.pixelSize: 24
-                visible: text
-                onVisibleChanged: if (visible) view.grabInput(errorTitleLabel)
-                Keys.onReturnPressed: root.showMainView()
-                Keys.onEscapePressed: root.showMainView()
-            }
-
-            Label {
-                id: errorTextLabel
-                anchors {
-                    top: errorTitleLabel.bottom
-                    horizontalCenter: errorTitleLabel.horizontalCenter
-                    topMargin: 10
-                }
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 20
-                visible: text
-            }
+        // chiaki fills these in on errors; they are shown through the splash above
+        Label {
+            id: errorTitleLabel
+            visible: false
+            onTextChanged: if (text) view.grabInput(errorTitleLabel)
+            Keys.onReturnPressed: root.showMainView()
+            Keys.onEscapePressed: root.showMainView()
+        }
+        Label {
+            id: errorTextLabel
+            visible: false
         }
     }
 
-    ColumnLayout {
+    // INSID: "the game is closing" — after "Завершить игру", Alt+F4 or when the time is over
+    property bool insidClosing: false
+    property bool insidQuitAfter: false
+    property real insidClosingSince: 0
+
+    function endGame(quitApp) {
+        if (insidClosing) {
+            if (quitApp)
+                insidQuitAfter = true;
+            return;
+        }
+        insidClosing = true;
+        insidQuitAfter = quitApp;
+        insidClosingSince = Date.now();
+        gameMenu.close();
+        Chiaki.window.insidFreeCursor();
+        Chiaki.window.requestOverlayUpdate();
+        insidStopTimer.start();
+        insidClosingFallback.start();
+    }
+
+    function finishClosing() {
+        insidClosingFallback.stop();
+        if (insidQuitAfter)
+            Chiaki.window.close();
+        else
+            root.showMainView();
+    }
+
+    Timer {
+        id: insidStopTimer
+        interval: 700           // let the screen fade in first
+        onTriggered: Chiaki.stopSession(true)   // always: the console goes to sleep after a game
+    }
+    Timer {
+        id: insidFinishTimer
+        onTriggered: view.finishClosing()
+    }
+    Timer {
+        id: insidClosingFallback
+        interval: 9000          // the console did not answer: don't keep the player waiting
+        onTriggered: {
+            if (Chiaki.session)
+                Chiaki.stopSession(false);
+            view.finishClosing();
+        }
+    }
+
+    InsidSplash {
+        id: closingView
+        anchors.fill: parent
+        z: 2000
+        visible: opacity > 0 && !view.useSeparateMenuWindow
+        opacity: view.insidClosing ? 1.0 : 0.0
+        Behavior on opacity { NumberAnimation { duration: 400 } }
+        busy: true
+        title: "Игра закрывается…"
+        subtitle: Chiaki.insidEndReason === "time" ? "Время брони закончилось. Спасибо за игру!" : "Спасибо за игру! Возвращайся в Вайс-Сити."
+    }
+    Window {
+        visible: view.insidClosing && view.useSeparateMenuWindow && view.separateStatsWidth > 0
+        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+        color: "#1a0f2e"
+        transientParent: view.hostWindow
+        x: view.separateStatsX
+        y: view.separateStatsY
+        width: view.separateStatsWidth
+        height: view.separateStatsHeight
+        InsidSplash {
+            anchors.fill: parent
+            busy: true
+            title: "Игра закрывается…"
+            subtitle: Chiaki.insidEndReason === "time" ? "Время брони закончилось. Спасибо за игру!" : "Спасибо за игру! Возвращайся в Вайс-Сити."
+        }
+    }
+
+    Rectangle {
         id: cantDisplayMessage
         anchors.centerIn: parent
+        width: cantText.implicitWidth + 60
+        height: cantText.implicitHeight + 40
+        radius: 16
+        color: Qt.rgba(0.05, 0.03, 0.11, 0.88)
         opacity: Chiaki.window.hasVideo && Chiaki.session && Chiaki.session.cantDisplay ? 1.0 : 0.0
         visible: opacity
-        spacing: 30
-
         Behavior on opacity { NumberAnimation { duration: 250 } }
-
-        onVisibleChanged: {
-            if (visible) {
-                menuController.close();
-                view.grabInput(goToHomeButton);
-            } else {
-                view.releaseInput();
-            }
-        }
-
-        Label {
-            Layout.alignment: Qt.AlignCenter
-            text: qsTr("The screen contains content that can't be displayed using Remote Play.")
-        }
-
-        Button {
-            id: goToHomeButton
-            Layout.alignment: Qt.AlignCenter
-            Layout.preferredHeight: 60
-            text: qsTr("Go to Home Screen")
-            Material.background: activeFocus ? parent.Material.accent : undefined
-            Material.roundedScale: Material.SmallScale
-            onClicked: Chiaki.sessionGoHome()
-            Keys.onReturnPressed: clicked()
-            Keys.onEscapePressed: clicked()
+        Text {
+            id: cantText
+            anchors.centerIn: parent
+            horizontalAlignment: Text.AlignHCenter
+            text: "Эту сцену приставка не разрешает показывать.\nПодожди немного — картинка вернётся сама."
+            color: "white"
+            font.pixelSize: 20
         }
     }
 
@@ -1223,7 +1210,11 @@ Item {
 
         function onSessionChanged() {
             if (!Chiaki.session) {
-                if (errorTitleLabel.text)
+                if (view.insidClosing) {
+                    // keep "the game is closing" on screen at least ~2 seconds in total
+                    insidFinishTimer.interval = Math.max(50, 2000 - (Date.now() - view.insidClosingSince));
+                    insidFinishTimer.start();
+                } else if (errorTitleLabel.text)
                     closeTimer.start();
                 else
                     root.showMainView();
@@ -1255,14 +1246,9 @@ Item {
         }
 
         function onSessionStopDialogRequested() {
-            if (sessionStopDialog.opened || separateSessionStopWindow.visible)
-                return;
+            // INSID: no "sleep or not?" question — show the closing screen and close the app
             menuController.close();
-            if (useSeparateMenuWindow)
-                separateSessionStopWindow.visible = true;
-            else
-                sessionStopDialog.open();
-            Chiaki.window.requestOverlayUpdate();
+            view.endGame(true);
         }
     }
 
@@ -1312,5 +1298,24 @@ Item {
         windowX: view.separateStatsX
         windowY: view.separateStatsY
         windowWidth: view.separateStatsWidth
+        onTimeUp: {
+            Chiaki.insidEndReason = "time";
+            view.endGame(false);
+        }
+    }
+
+    // INSID: hold Esc for 3 seconds — menu with "free the cursor" and "end the game"
+    InsidGameMenu {
+        id: gameMenu
+        anchors.fill: parent
+        z: 1500
+        separateMode: view.useSeparateMenuWindow
+        hostWindow: view.hostWindow
+        windowX: view.separateStatsX
+        windowY: view.separateStatsY
+        windowWidth: view.separateStatsWidth
+        windowHeight: view.separateStatsHeight
+        blocked: view.insidClosing || view.sessionLoading
+        onEndGameRequested: view.endGame(false)
     }
 }

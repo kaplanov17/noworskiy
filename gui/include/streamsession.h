@@ -377,6 +377,7 @@ class StreamSession : public QObject
 		bool InsidMouseMode() const { return insid_input != nullptr; }
 		void HandleMouseDelta(double dx, double dy);
 		void InsidReleaseAll();
+		void InsidTapButton(uint32_t button);
 #if CHIAKI_GUI_ENABLE_SPEEX
 		bool ProcessMicFrame(int16_t *echo_buf);
 #endif

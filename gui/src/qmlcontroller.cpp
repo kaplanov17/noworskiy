@@ -67,8 +67,7 @@ QmlController::QmlController(Controller *c, uint32_t shortcut, QObject *t, QObje
             }
         }
 
-        if ((old_buttons & escape_shortcut) == escape_shortcut && (buttons & escape_shortcut) != escape_shortcut)
-            sendKey(Qt::Key_O, Qt::ControlModifier);
+        // INSID: the gamepad combination that opened chiaki's stream menu is switched off
 
         old_buttons = buttons;
     });

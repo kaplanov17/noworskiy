@@ -9,6 +9,7 @@
 
 #include <QObject>
 #include <QSet>
+#include <QVector>
 #include <QTimer>
 #include <QElapsedTimer>
 
@@ -29,6 +30,8 @@ class InsidInput : public QObject
 		void HandleMouseDelta(double dx, double dy);
 		// Forget every held key and stop the camera. Does not emit StateChanged.
 		void ReleaseAll();
+		// Press a button for a moment (used for a short Esc press: pause in the game).
+		void TapButton(uint32_t button);
 
 		ChiakiControllerState State() const { return state; }
 		bool DrivingMode() const { return driving; }
@@ -42,11 +45,15 @@ class InsidInput : public QObject
 		QSet<int> held;
 		bool driving = false;
 
-		double acc_dx = 0.0, acc_dy = 0.0;
-		double vel_x = 0.0, vel_y = 0.0;
+		// mouse movement of the last few milliseconds: the camera speed is their average,
+		// so it does not flicker between "moving" and "still" between two mouse reports
+		struct MouseSample { double t; double dx; double dy; };
+		QVector<MouseSample> samples;
+		bool camera_moving = false;
 		int16_t stick_x = 0, stick_y = 0;
 		QTimer *tick_timer;
-		QElapsedTimer tick_clock;
+		QElapsedTimer clock;
+		uint32_t tap_buttons = 0;
 
 		double sensitivity;
 		double anti_deadzone;

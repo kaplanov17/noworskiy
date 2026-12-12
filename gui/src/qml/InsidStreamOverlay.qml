@@ -25,6 +25,7 @@ Item {
     readonly property real remaining: Math.max(0, (Chiaki.insidEndsAt - now) / 1000)
     readonly property bool warn: active && remaining <= Chiaki.insidWarnSeconds
     property bool extending: false
+    signal timeUp()
     property int extendCheckedFor: 0
 
     function api(method, path, body, onOk, onErr) {
@@ -88,9 +89,8 @@ Item {
             if (ov.remaining <= 150)
                 ov.tryExtend();
             if (ov.remaining <= 0 && !ov.extending) {
-                Chiaki.insidEndReason = "time";
                 Chiaki.insidEndsAt = 0;
-                Chiaki.stopSession(false);
+                ov.timeUp();   // StreamView shows "the game is closing" and puts the console to sleep
             }
             Chiaki.window.requestOverlayUpdate();
         }

@@ -57,13 +57,15 @@ Item {
         { k: "C", a: "присесть, скрытность" }, { k: "E", a: "удар" }, { k: "R", a: "перезарядка" },
         { k: "F", a: "сесть в машину" }, { k: "Q", a: "укрытие" }, { k: "Caps Lock", a: "выбор оружия" },
         { k: "X", a: "посмотреть назад" }, { k: "V", a: "камера" }, { k: "M", a: "меню действий (удерживать)" },
-        { k: "↑", a: "телефон" }, { k: "Esc", a: "пауза и карта" }, { k: "Ё", a: "кнопка PS" }
+        { k: "↑", a: "телефон" }, { k: "Esc", a: "пауза и карта" },
+        { k: "Esc (держать 3 с)", a: "меню: выйти из игры" }, { k: "Ctrl + Alt", a: "освободить курсор" }
     ]
     readonly property var keysCar: [
         { k: "1", a: "переключить: пешком / за рулём" }, { k: "W", a: "газ" }, { k: "S", a: "тормоз, задний ход" },
         { k: "A D", a: "руль" }, { k: "Пробел", a: "ручник" }, { k: "ЛКМ", a: "стрельба из машины" },
         { k: "ПКМ", a: "прицел" }, { k: "F", a: "выйти из машины" }, { k: "E", a: "гудок" },
-        { k: "F9 / F10", a: "чувствительность мыши" }, { k: "Alt + Tab", a: "свернуть, игра не прервётся" }
+        { k: "F9 / F10", a: "чувствительность мыши" }, { k: "Alt + Tab", a: "свернуть, игра не прервётся" },
+        { k: "F11 / Alt + Enter", a: "полный экран / окно" }
     ]
     property string newBuild: ""          // a newer app build is published (its commit)
     property string newBuildUrl: ""
@@ -400,6 +402,7 @@ Item {
     }
 
     function forgetLogin() {
+        root.insidAdmin = false;
         Chiaki.settings.insidToken = "";
         bookings = [];
         page = "login";
@@ -415,6 +418,7 @@ Item {
             bookings = data.bookings || [];
             if (data.user) {
                 Chiaki.settings.insidEmail = data.user.email;
+                root.insidAdmin = !!data.user.admin;
                 if (data.user.admin)
                     syncConsoleKeys();
             }
@@ -842,9 +846,10 @@ Item {
     }
     component Glass: Rectangle {
         radius: 24
-        color: Qt.rgba(1, 1, 1, 0.055)
+        // dense enough that text stays readable over the pictures behind the cards
+        color: Qt.rgba(0.085, 0.045, 0.155, 0.86)
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.10)
+        border.color: Qt.rgba(1, 1, 1, 0.12)
     }
 
     component Field: Rectangle {
@@ -999,34 +1004,6 @@ Item {
             GradientStop { position: 0.0; color: "#0d0619" }
             GradientStop { position: 0.6; color: "#0f0720" }
             GradientStop { position: 1.0; color: "#1a0b30" }
-        }
-    }
-    // home screen: an evening bay with palms at the bottom, so the sides of a wide window are not empty.
-    // It stays put while the page scrolls over it and fades into the dark at the top.
-    Item {
-        visible: view.page === "home"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: Math.max(parent.height * 0.56, 400)
-        Image {
-            anchors.fill: parent
-            source: "insid/insid-bay.svg"
-            sourceSize.width: 1920
-            sourceSize.height: 900
-            fillMode: Image.PreserveAspectCrop
-            verticalAlignment: Image.AlignBottom
-            smooth: true
-            opacity: 0.85
-        }
-        Rectangle {
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "#0e0720" }
-                GradientStop { position: 0.3; color: Qt.rgba(0.055, 0.027, 0.125, 0.96) }
-                GradientStop { position: 0.62; color: Qt.rgba(0.055, 0.027, 0.125, 0.45) }
-                GradientStop { position: 1.0; color: Qt.rgba(0.055, 0.027, 0.125, 0.2) }
-            }
         }
     }
     Image {
@@ -1253,10 +1230,40 @@ Item {
         anchors.fill: parent
         visible: view.page === "home"
         contentWidth: width
-        contentHeight: homeColumn.height + 60
+        contentHeight: Math.max(homeColumn.height + 60, height)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar { }
+
+        // the lower part of the page: a soft evening sky with palms. It belongs to the page,
+        // so it moves together with the text when the page is scrolled.
+        Item {
+            width: homePage.width
+            height: homePage.contentHeight
+            Image {
+                id: duskImage
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: Math.max(homePage.height * 0.85, 560, parent.height - 420)
+                source: "insid/insid-dusk.svg"
+                sourceSize.width: 1920
+                sourceSize.height: 1080
+                fillMode: Image.PreserveAspectCrop
+                verticalAlignment: Image.AlignBottom
+                smooth: true
+            }
+            Rectangle {
+                anchors.fill: duskImage
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#0d0619" }
+                    GradientStop { position: 0.1; color: "#0d0619" }
+                    GradientStop { position: 0.38; color: Qt.rgba(0.05, 0.024, 0.098, 0.5) }
+                    GradientStop { position: 0.7; color: Qt.rgba(0.05, 0.024, 0.098, 0.12) }
+                    GradientStop { position: 1.0; color: Qt.rgba(0.05, 0.024, 0.098, 0.0) }
+                }
+            }
+        }
 
         Column {
             id: homeColumn
@@ -1596,7 +1603,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 26
                             spacing: 12
-                            InfoTitle { text: "Проверка связи"; note: "серверы в Астане" }
+                            InfoTitle { text: "Проверка связи"; note: "задержка до нашего сервера" }
                             Text {
                                 visible: view.pingResult !== null && view.pingResult.ms >= 0
                                 text: view.pingResult && view.pingResult.ms >= 0 ? view.pingResult.ms + " мс" : ""

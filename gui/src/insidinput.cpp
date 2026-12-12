@@ -65,7 +65,6 @@ const Binding foot_layout[] = {
 	{Qt::Key_Return,     ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // menus: OK
 	{Qt::Key_Enter,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},
 	{Qt::Key_Backspace,  ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // menus: back
-	{Qt::Key_QuoteLeft,  ActButton,    CHIAKI_CONTROLLER_BUTTON_PS},       // ` key (Ё)
 	{MOUSE_BACK,         ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT},
 	{MOUSE_FORWARD,      ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT},
 };
@@ -127,6 +126,7 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 	invert_y = settings->GetInsidInvertY();
 	chiaki_controller_state_set_idle(&state);
 
+	clock.start();
 	tick_timer = new QTimer(this);
 	tick_timer->setTimerType(Qt::PreciseTimer);
 	tick_timer->setInterval(4);
@@ -215,29 +215,37 @@ void InsidInput::HandleMouseButton(Qt::MouseButton button, bool pressed)
 
 void InsidInput::HandleMouseDelta(double dx, double dy)
 {
-	acc_dx += dx;
-	acc_dy += invert_y ? -dy : dy;
+	samples.append(MouseSample{ clock.nsecsElapsed() / 1e6, dx, invert_y ? -dy : dy });
 	if(!tick_timer->isActive())
-	{
-		tick_clock.start();
 		tick_timer->start();
-	}
 }
 
 void InsidInput::ReleaseAll()
 {
 	held.clear();
-	acc_dx = acc_dy = 0.0;
-	vel_x = vel_y = 0.0;
+	samples.clear();
+	camera_moving = false;
 	stick_x = stick_y = 0;
+	tap_buttons = 0;
 	tick_timer->stop();
 	chiaki_controller_state_set_idle(&state);
+}
+
+void InsidInput::TapButton(uint32_t button)
+{
+	tap_buttons |= button;
+	Rebuild();
+	QTimer::singleShot(120, this, [this, button]() {
+		tap_buttons &= ~button;
+		Rebuild();
+	});
 }
 
 void InsidInput::Rebuild()
 {
 	ChiakiControllerState s;
 	chiaki_controller_state_set_idle(&s);
+	s.buttons |= tap_buttons;
 	bool up = false, down = false, left = false, right = false;
 
 	for(int key : held)
@@ -278,35 +286,42 @@ void InsidInput::Rebuild()
 
 void InsidInput::Tick()
 {
-	double dt = tick_clock.nsecsElapsed() / 1e6;
-	tick_clock.restart();
-	dt = std::clamp(dt, 1.0, 50.0);
+	// Average speed over the last WINDOW milliseconds. A 125 Hz mouse reports every 8 ms and a
+	// 1000 Hz one every 1 ms; averaging over 16 ms gives the camera the same steady speed for both,
+	// instead of jumping between full speed and zero from one report to the next.
+	constexpr double WINDOW = 16.0;
+	const double now = clock.nsecsElapsed() / 1e6;
+	int drop = 0;
+	while(drop < samples.size() && samples[drop].t < now - WINDOW)
+		drop++;
+	if(drop)
+		samples.remove(0, drop);
 
-	// mouse speed in pixels per millisecond, lightly smoothed
-	const double vx = acc_dx / dt;
-	const double vy = acc_dy / dt;
-	const bool moved = acc_dx != 0.0 || acc_dy != 0.0;
-	acc_dx = acc_dy = 0.0;
-	const double keep = std::exp(-dt / 6.0);
-	vel_x = vel_x * keep + vx * (1.0 - keep);
-	vel_y = vel_y * keep + vy * (1.0 - keep);
-
-	const double speed = std::hypot(vel_x, vel_y);
+	double sx = 0.0, sy = 0.0;
+	for(const auto &m : samples)
+	{
+		sx += m.dx;
+		sy += m.dy;
+	}
+	const double vx = sx / WINDOW;   // pixels per millisecond
+	const double vy = sy / WINDOW;
+	const double speed = std::hypot(vx, vy);
 	// at sensitivity 1, about 1500 pixels per second turns the camera at full speed
 	const double norm = speed * sensitivity / 1.5;
 
+	// small hand tremor should not move the aim: start a little above the stop level
+	if(camera_moving ? norm < 0.012 : norm >= 0.02)
+		camera_moving = !camera_moving;
+
 	int16_t new_x = 0, new_y = 0;
-	if(norm >= 0.02)
+	if(camera_moving && speed > 0.0)
 	{
 		const double magnitude = anti_deadzone + (1.0 - anti_deadzone) * std::min(1.0, std::pow(norm, curve));
-		new_x = static_cast<int16_t>(std::clamp(vel_x / speed * magnitude * 32767.0, -32767.0, 32767.0));
-		new_y = static_cast<int16_t>(std::clamp(vel_y / speed * magnitude * 32767.0, -32767.0, 32767.0));
+		new_x = static_cast<int16_t>(std::clamp(vx / speed * magnitude * 32767.0, -32767.0, 32767.0));
+		new_y = static_cast<int16_t>(std::clamp(vy / speed * magnitude * 32767.0, -32767.0, 32767.0));
 	}
-	else if(!moved)
-	{
-		vel_x = vel_y = 0.0;
+	if(samples.isEmpty() && !camera_moving)
 		tick_timer->stop();
-	}
 
 	if(new_x != stick_x || new_y != stick_y)
 	{
