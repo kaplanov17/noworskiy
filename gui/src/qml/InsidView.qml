@@ -91,6 +91,15 @@ Item {
     }
 
     // No e-mail sending yet: a password is reset by support, so send the player there.
+    // the same rule as on the server (the server also turns down the most common passwords)
+    function weakPassword(pw) {
+        if (pw.length < 8)
+            return "Пароль должен быть не короче 8 символов.";
+        if (!/[A-Za-zА-Яа-яЁё]/.test(pw) || !/[0-9]/.test(pw))
+            return "В пароле нужны и буквы, и цифры.";
+        return "";
+    }
+
     function forgotPassword() {
         resetMode = true;
         registerMode = false;
@@ -124,8 +133,8 @@ Item {
                 toast("Введи 6 цифр из письма.", true);
                 return;
             }
-            if (passwordField.input.text.length < 6) {
-                toast("Пароль должен быть не короче 6 символов.", true);
+            if (weakPassword(passwordField.input.text)) {
+                toast(weakPassword(passwordField.input.text), true);
                 return;
             }
             if (passwordField.input.text !== password2Field.input.text) {
@@ -322,8 +331,8 @@ Item {
             return;
         }
         if (registerMode && !codeStep) {
-            if (password.length < 6) {
-                toast("Пароль должен быть не короче 6 символов.", true);
+            if (weakPassword(password)) {
+                toast(weakPassword(password), true);
                 return;
             }
             if (password !== password2Field.input.text) {
@@ -1127,10 +1136,10 @@ Item {
                 }
                 Text {
                     text: view.codeStep
-                          ? (view.resetMode ? "Мы отправили код из 6 цифр на " + view.codeEmail + ". Введи его и придумай новый пароль."
+                          ? (view.resetMode ? "Мы отправили код из 6 цифр на " + view.codeEmail + ". Введи его и придумай новый пароль: от 8 символов, с буквами и цифрами."
                                             : "Мы отправили код из 6 цифр на " + view.codeEmail + ". Введи его ниже — и можно выбирать время.")
                           : (view.resetMode ? "Введи почту от аккаунта — пришлём код, чтобы задать новый пароль."
-                             : (view.registerMode ? "Почта, пароль и код из письма — и можно выбирать время." : "Войди, чтобы бронировать время и играть."))
+                             : (view.registerMode ? "Пароль — от 8 символов, с буквами и цифрами. Потом придёт код на почту — и можно выбирать время." : "Войди, чтобы бронировать время и играть."))
                     color: "#bfaedf"
                     font.family: view.bodyFont
                     font.pixelSize: 16
