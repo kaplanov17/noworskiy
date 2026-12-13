@@ -229,7 +229,9 @@ Item {
                 GradientStop { position: 1.0; color: "#ff9d4d" }
             }
         }
-        Keys.onEscapePressed: gm.close()
+        // Esc is still held (and auto-repeats) right after the menu opens: ignore it here,
+        // the menu closes only with the cross or "Вернуться в игру"
+        Keys.onEscapePressed: (event) => { event.accepted = true }
 
         Text {
             id: menuTitle
@@ -275,7 +277,7 @@ Item {
                 width: parent.width
                 icon: "insid/menu-play.svg"
                 title: "Вернуться в игру"
-                hint: "Esc"
+                hint: ""
                 onActivated: gm.close()
                 KeyNavigation.up: firstRow
                 KeyNavigation.down: endRow
@@ -304,7 +306,7 @@ Item {
         color: "black"
         opacity: gm.open ? 0.45 : 0.0
         Behavior on opacity { NumberAnimation { duration: 220 } }
-        TapHandler { enabled: gm.open; onTapped: gm.close() }
+        TapHandler { enabled: gm.open }  // a click beside the menu doesn't close it
     }
     Panel {
         id: inlineMenu
