@@ -476,6 +476,62 @@ Item {
         });
     }
 
+    // ---- quality of each game: sampled once a second, sent to the server when the game ends ----
+    property var stats: null
+
+    function statsStart() {
+        stats = {booking_id: Chiaki.insidBookingId, seconds: 0, loss_sum: 0, loss_max: 0, rate_sum: 0,
+                 rate_min: 0, rate_n: 0, bad_seconds: 0, frames_lost: 0};
+    }
+
+    function statsSend() {
+        let s = stats;
+        stats = null;
+        if (!s || s.seconds < 10 || !s.booking_id)
+            return;
+        api("POST", "/session-stats", {
+            booking_id: s.booking_id,
+            seconds: s.seconds,
+            loss_avg: s.loss_sum / s.seconds,
+            loss_max: s.loss_max,
+            bitrate_avg: s.rate_n ? s.rate_sum / s.rate_n : 0,
+            bitrate_min: s.rate_min,
+            bad_seconds: s.bad_seconds,
+            frames_lost: s.frames_lost
+        }, function() {}, function() {}, true);
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: Chiaki.session !== null && Chiaki.insidBookingId > 0
+        onRunningChanged: {
+            if (running)
+                view.statsStart();
+            else
+                view.statsSend();
+        }
+        onTriggered: {
+            let s = view.stats;
+            let ses = Chiaki.session;
+            if (!s || !ses || !ses.connected)
+                return;
+            let loss = ses.averagePacketLoss || 0;
+            let rate = ses.measuredBitrate || 0;
+            s.seconds += 1;
+            s.loss_sum += loss;
+            s.loss_max = Math.max(s.loss_max, loss);
+            if (loss > 0.02)
+                s.bad_seconds += 1;
+            if (rate > 0) {
+                s.rate_sum += rate;
+                s.rate_n += 1;
+                s.rate_min = s.rate_min > 0 ? Math.min(s.rate_min, rate) : rate;
+            }
+            s.frames_lost = ses.framesLost || 0;
+        }
+    }
+
     function openSchedule() {
         toastText = "";
         page = "schedule";

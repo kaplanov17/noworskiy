@@ -1592,6 +1592,29 @@ bool QmlBackend::insidConnect(const QVariantMap &play)
             fullscreen,
             zoom,
             stretch);
+
+    // Stream settings chosen in the admin (the same for every player; no new app version needed).
+    const QVariantMap stream = play.value("stream").toMap();
+    if (!stream.isEmpty())
+    {
+        const int res = stream.value("resolution", 1080).toInt();
+        const int fps = stream.value("fps", 60).toInt() <= 30 ? 30 : 60;
+        ChiakiConnectVideoProfile profile = info.video_profile;
+        chiaki_connect_video_profile_preset(&profile,
+                res >= 1080 ? CHIAKI_VIDEO_RESOLUTION_PRESET_1080p :
+                res >= 720 ? CHIAKI_VIDEO_RESOLUTION_PRESET_720p : CHIAKI_VIDEO_RESOLUTION_PRESET_540p,
+                fps == 30 ? CHIAKI_VIDEO_FPS_PRESET_30 : CHIAKI_VIDEO_FPS_PRESET_60);
+        const int bitrate = stream.value("bitrate", 0).toInt();
+        if (bitrate >= 2000 && bitrate <= 50000)
+            profile.bitrate = static_cast<unsigned int>(bitrate);
+        profile.codec = stream.value("codec").toString() == "h264" ? CHIAKI_CODEC_H264 : CHIAKI_CODEC_H265;
+        info.video_profile = profile;
+        const double loss = stream.value("loss_cap", -1).toDouble();
+        if (loss >= 0.0 && loss <= 0.5)
+            info.packet_loss_max = loss;
+        qCInfo(chiakiGui) << "INSID stream:" << profile.width << "x" << profile.height << profile.max_fps << "fps"
+                          << profile.bitrate << "kbps codec" << profile.codec << "loss cap" << info.packet_loss_max;
+    }
     createSession(info);
     return true;
 }
