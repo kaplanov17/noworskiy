@@ -6,6 +6,9 @@
 #include "chiaki/time.h"
 #include "streamsession.h"
 #include "insidrawmouse.h"
+#ifdef Q_OS_MACOS
+#include "insidmac.h"
+#endif
 
 #include <qpa/qplatformnativeinterface.h>
 
@@ -5175,6 +5178,15 @@ renderer_backend_ready:
         startup_warmup_preserve_next_session_change = false;
         insidReleaseMouse();
         session = s;
+#ifdef Q_OS_MACOS
+        // while a game runs, macOS must not slow the app down (App Nap) or put the screen to sleep
+        if (s && !insid_mac_activity)
+            insid_mac_activity = InsidMacActivityBegin("INSID: идёт игра");
+        else if (!s && insid_mac_activity) {
+            InsidMacActivityEnd(insid_mac_activity);
+            insid_mac_activity = nullptr;
+        }
+#endif
         stream_session_active.storeRelease(s ? 1 : 0);
         startup_video_visible_generation.fetchAndAddRelaxed(1);
         grab_input = 0;
@@ -7675,7 +7687,15 @@ bool QmlMainWindow::handleShortcut(QKeyEvent *event)
     const bool f11 = event->key() == Qt::Key_F11 && event->modifiers() == Qt::NoModifier;
     const bool alt_enter = (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter)
         && (event->modifiers() & Qt::AltModifier);
-    if (f11 || alt_enter) {
+#ifdef Q_OS_MACOS
+    // the usual Mac full screen keys: Control + Command + F
+    // (Qt calls Command "Control" and the Control key "Meta" on the Mac)
+    const bool mac_full = event->key() == Qt::Key_F
+        && (event->modifiers() & Qt::ControlModifier) && (event->modifiers() & Qt::MetaModifier);
+#else
+    const bool mac_full = false;
+#endif
+    if (f11 || alt_enter || mac_full) {
         if (windowState() != Qt::WindowFullScreen)
             fullscreenTime();
         else
@@ -7711,10 +7731,17 @@ bool QmlMainWindow::insidHandleKey(QKeyEvent *event)
 {
     const bool press = event->type() == QEvent::KeyPress;
 
-    // Ctrl+Alt: free the cursor (like other cloud gaming apps)
+    // Ctrl+Alt: free the cursor (like other cloud gaming apps).
+    // On the Mac Qt reports Command as Control and the Control key as Meta,
+    // so there both Control + Option and Command + Option work.
     if (press && !event->isAutoRepeat()
         && ((event->key() == Qt::Key_Alt && (event->modifiers() & Qt::ControlModifier))
-            || (event->key() == Qt::Key_Control && (event->modifiers() & Qt::AltModifier)))) {
+            || (event->key() == Qt::Key_Control && (event->modifiers() & Qt::AltModifier))
+#ifdef Q_OS_MACOS
+            || (event->key() == Qt::Key_Alt && (event->modifiers() & Qt::MetaModifier))
+            || (event->key() == Qt::Key_Meta && (event->modifiers() & Qt::AltModifier))
+#endif
+            )) {
         insidReleaseMouse();
         return true;
     }

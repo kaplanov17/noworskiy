@@ -268,7 +268,7 @@ Item {
                 focus: true
                 icon: "insid/menu-cursor.svg"
                 title: "Освободить курсор"
-                hint: "Ctrl + Alt"
+                hint: (Qt.platform.os === "osx" || Qt.platform.os === "macos") ? "Ctrl + Option" : "Ctrl + Alt"
                 onActivated: gm.freeCursor()
                 KeyNavigation.down: backRow
             }

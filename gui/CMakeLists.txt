@@ -62,7 +62,7 @@ set(SOURCE_FILES
 set(RESOURCE_FILES "")
 
 if(APPLE)
-	list(APPEND RESOURCE_FILES "chiaking.icns")
+	list(APPEND RESOURCE_FILES "insid.icns")
 elseif(WIN32)
 	configure_file(
 		${CMAKE_CURRENT_SOURCE_DIR}/chiaking.rc.in
@@ -80,6 +80,8 @@ endif()
 
 if(APPLE)
 	list(APPEND SOURCE_FILES
+		include/insidmac.h
+		src/insidmac.mm
 		include/macMicPermission.h
 		src/macMicPermission.m
 		include/macWakeSleep.h
@@ -146,19 +148,23 @@ if(NOT CHIAKI_ENABLE_FFMPEG_DECODER)
 	message(FATAL_ERROR "Chiaki GUI requires CHIAKI_ENABLE_FFMPEG_DECODER=ON")
 endif()
 if(APPLE)
-	target_link_libraries(chiaki "-framework AVFoundation" "-framework IOKit")
+	target_link_libraries(chiaki "-framework AVFoundation" "-framework IOKit" "-framework AppKit" "-framework ApplicationServices")
 endif()
 
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fanalyzer")
+# INSID: on the Mac the app is INSID.app with its own name, id and icon
 set_target_properties(chiaki PROPERTIES
 		MACOSX_BUNDLE TRUE
 		MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/MacOSXBundleInfo.plist.in"
-		MACOSX_BUNDLE_BUNDLE_NAME chiaki-ng
+		MACOSX_BUNDLE_BUNDLE_NAME INSID
 		MACOSX_BUNDLE_BUNDLE_VERSION ${CHIAKI_VERSION}
-		MACOSX_BUNDLE_COPYRIGHT "thestr4ng3r (AGPLv3)"
-		MACOSX_BUNDLE_GUI_IDENTIFIER "org.streetpea.chiaking"
-		MACOSX_BUNDLE_ICON_FILE chiaking.icns
+		MACOSX_BUNDLE_COPYRIGHT "INSID, based on chiaki-ng (AGPLv3)"
+		MACOSX_BUNDLE_GUI_IDENTIFIER "kz.insid.app"
+		MACOSX_BUNDLE_ICON_FILE insid.icns
 		RESOURCE "${RESOURCE_FILES}")
+if(APPLE)
+	set_target_properties(chiaki PROPERTIES OUTPUT_NAME INSID)
+endif()
 
 install(TARGETS chiaki
 		RUNTIME DESTINATION bin

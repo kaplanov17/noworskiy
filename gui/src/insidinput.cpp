@@ -52,6 +52,10 @@ const Binding foot_layout[] = {
 	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // enter / exit vehicle
 	{Qt::Key_Q,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // cover
 	{Qt::Key_CapsLock,   ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // weapon wheel
+#ifdef Q_OS_MACOS
+	// on the Mac Caps Lock is a switch (and often changes the keyboard language), so Tab does it too
+	{Qt::Key_Tab,        ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},
+#endif
 	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // crouch / stealth
 	{Qt::Key_X,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},       // look back
 	{Qt::Key_V,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // camera
@@ -153,6 +157,24 @@ int InsidInput::PhysicalKey(QKeyEvent *event)
 		case 0xBC: return Qt::Key_Comma;
 		case 0xBE: return Qt::Key_Period;
 		default: break;
+	}
+#elif defined(Q_OS_MACOS)
+	// Mac key codes (kVK_ANSI_*) say where the key is, whatever the keyboard language.
+	// Only printable keys are looked up: Shift, Esc, arrows and the like already come as themselves.
+	if(event->key() < Qt::Key_Escape)
+	{
+		static const int mac_keys[] = {
+			Qt::Key_A, Qt::Key_S, Qt::Key_D, Qt::Key_F, Qt::Key_H, Qt::Key_G, Qt::Key_Z, Qt::Key_X,       // 0x00
+			Qt::Key_C, Qt::Key_V, 0, Qt::Key_B, Qt::Key_Q, Qt::Key_W, Qt::Key_E, Qt::Key_R,                // 0x08
+			Qt::Key_Y, Qt::Key_T, Qt::Key_1, Qt::Key_2, Qt::Key_3, Qt::Key_4, Qt::Key_6, Qt::Key_5,        // 0x10
+			Qt::Key_Equal, Qt::Key_9, Qt::Key_7, Qt::Key_Minus, Qt::Key_8, Qt::Key_0, Qt::Key_BracketRight, Qt::Key_O, // 0x18
+			Qt::Key_U, Qt::Key_BracketLeft, Qt::Key_I, Qt::Key_P, 0, Qt::Key_L, Qt::Key_J, Qt::Key_Apostrophe, // 0x20
+			Qt::Key_K, Qt::Key_Semicolon, Qt::Key_Backslash, Qt::Key_Comma, Qt::Key_Slash, Qt::Key_N, Qt::Key_M, Qt::Key_Period, // 0x28
+			0, 0, Qt::Key_QuoteLeft,                                                                       // 0x30
+		};
+		const quint32 vk = event->nativeVirtualKey();
+		if(vk < sizeof(mac_keys) / sizeof(mac_keys[0]) && mac_keys[vk])
+			return mac_keys[vk];
 	}
 #endif
 	return CyrillicToLatin(event->key());

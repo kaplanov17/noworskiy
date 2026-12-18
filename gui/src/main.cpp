@@ -38,6 +38,10 @@ int main(int argc, char *argv[]) { return real_main(argc, argv); }
 #endif
 
 #include <QCommandLineParser>
+#ifdef Q_OS_MACOS
+#include <QTranslator>
+#include <QLocale>
+#endif
 #include <QMap>
 #include <QSurfaceFormat>
 
@@ -144,7 +148,16 @@ int real_main(int argc, char *argv[])
 	QApplication app(argc, argv);
 
 #ifdef Q_OS_MACOS
-	QGuiApplication::setWindowIcon(QIcon(":/icons/chiaking_macos.svg"));
+	// INSID: no window icon on the Mac, so the Dock keeps the app's own icon (insid.icns).
+	// The app menu in the Mac menu bar ("Скрыть INSID", "Завершить INSID") in Russian:
+	// the build puts Qt's Russian translation next to the app.
+	{
+		QTranslator *qt_ru = new QTranslator(&app);
+		if(qt_ru->load(QLocale(QLocale::Russian), "qtbase", "_", QCoreApplication::applicationDirPath() + "/../Resources/translations"))
+			app.installTranslator(qt_ru);
+		else
+			delete qt_ru;
+	}
 #else
 	QGuiApplication::setWindowIcon(QIcon(":/icons/insid-logo.svg"));
 #endif

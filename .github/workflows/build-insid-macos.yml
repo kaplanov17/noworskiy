@@ -1,0 +1,181 @@
+name: Build INSID for Mac (Apple Silicon)
+
+# INSID.app for Macs with Apple M1 and newer, packed as INSID-Mac.dmg.
+# A push to the insid branch also publishes it as the "latest-mac" release, which
+# https://insid.kz/download/mac points to. Other branches only keep the DMG as an artifact.
+
+on:
+  push:
+    branches: [insid, insid-mac]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # publishes the "latest-mac" release
+
+concurrency:
+  group: insid-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-insid-mac:
+    name: INSID.app (arm64)
+    # The app bundles Homebrew's libraries, which work on the macOS they were built for and newer:
+    # macos-15 is the oldest Apple Silicon image GitHub still has, so the app needs macOS 15+.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install protobuf
+        run: |
+          pip3 install --user 'protobuf>=5,<6' --break-system-packages
+
+      - name: Install brew dependencies
+        run: |
+          brew update
+          brew uninstall pkgconfig || true
+          brew install --force qt@6 ffmpeg pkgconfig opus openssl@3 cmake ninja nasm protobuf@29 speexdsp libplacebo python-setuptools json-c miniupnpc libevent
+          # OpenSSL 4 headers in the Homebrew prefix would shadow openssl@3; the bundled curl needs 3
+          brew unlink openssl@4 || true
+
+      - name: Install sdl2-compat
+        run: |
+          sudo INSTALL_PREFIX=/usr/local scripts/build-sdl2-compat.sh
+          sudo cp /usr/local/lib/pkgconfig/sdl2-compat.pc /usr/local/lib/pkgconfig/sdl2.pc
+
+      - name: Make the INSID icon
+        run: |
+          rm -rf insid.iconset && mkdir insid.iconset
+          for s in 16 32 128 256 512; do
+            sips -z $s $s scripts/macos/insid-icon-1024.png --out insid.iconset/icon_${s}x${s}.png >/dev/null
+            d=$((s * 2))
+            sips -z $d $d scripts/macos/insid-icon-1024.png --out insid.iconset/icon_${s}x${s}@2x.png >/dev/null
+          done
+          iconutil -c icns insid.iconset -o gui/insid.icns
+          ls -la gui/insid.icns
+
+      - name: Configure
+        run: |
+          # no Qt WebEngine (a browser inside the app, ~200 MB): INSID never shows web pages
+          cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineQuick=ON -DCMAKE_DISABLE_FIND_PACKAGE_Qt6DBus=ON \
+            -DOPENSSL_ROOT_DIR="$(brew --prefix)/opt/openssl@3" -DOPENSSL_INCLUDE_DIR="$(brew --prefix)/opt/openssl@3/include" \
+            -DOPENSSL_CRYPTO_LIBRARY="$(brew --prefix)/opt/openssl@3/lib/libcrypto.dylib" -DOPENSSL_SSL_LIBRARY="$(brew --prefix)/opt/openssl@3/lib/libssl.dylib" \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix)/opt/openssl@3;$(brew --prefix)/opt/qt@6;$(brew --prefix)/opt/protobuf@29"
+
+      - name: Build
+        run: |
+          export CPATH=$(brew --prefix)/opt/ffmpeg/include
+          cmake --build build --config Release --clean-first --target chiaki
+
+      - name: Put everything the app needs inside INSID.app
+        run: |
+          set -euxo pipefail
+          QT="$(brew --prefix)/opt/qt@6"
+          APP=INSID.app
+          rm -rf "$APP"
+          cp -a build/gui/INSID.app "$APP"
+          "$QT/bin/macdeployqt" "$APP" -qmldir="$PWD/gui/src/qml" -libpath="$(brew --prefix)/lib"
+          # Vulkan on the Mac goes through MoltenVK
+          mkdir -p "$APP/Contents/Resources/vulkan/icd.d"
+          curl -fsSL -o MoltenVK-macos.tar https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/MoltenVK-macos.tar
+          tar xf MoltenVK-macos.tar
+          cp MoltenVK/MoltenVK/dynamic/dylib/macOS/* "$APP/Contents/Resources/vulkan/icd.d"
+          "$QT/bin/macdeployqt" "$APP" -qmldir="$PWD/gui/src/qml" -libpath="$(brew --prefix)/lib"
+          # SDL (game controllers, sound) was built into /usr/local, not Homebrew
+          cp /usr/local/lib/libSDL3.dylib "$APP/Contents/MacOS/libSDL3.dylib"
+          cp /usr/local/lib/libSDL2-2.0.0.dylib "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
+          install_name_tool -id @executable_path/libSDL3.dylib "$APP/Contents/MacOS/libSDL3.dylib"
+          install_name_tool -id @executable_path/libSDL2-2.0.0.dylib "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
+          for old in /usr/local/lib/libSDL3.dylib @rpath/libSDL3.dylib /opt/homebrew/lib/libSDL3.dylib; do
+            install_name_tool -change "$old" @executable_path/libSDL3.dylib "$APP/Contents/MacOS/libSDL2-2.0.0.dylib" || true
+          done
+          for old in /usr/local/lib/libSDL2-2.0.0.dylib @rpath/libSDL2-2.0.0.dylib /opt/homebrew/lib/libSDL2-2.0.0.dylib; do
+            install_name_tool -change "$old" @executable_path/libSDL2-2.0.0.dylib "$APP/Contents/MacOS/INSID" || true
+          done
+          ln -sf libvulkan.1.dylib "$APP/Contents/Frameworks/vulkan"
+          # Russian for the app menu in the menu bar ("Скрыть INSID", "Завершить INSID")
+          mkdir -p "$APP/Contents/Resources/translations"
+          QM="$(find "$QT/" "$(brew --prefix)/share" -name 'qtbase_ru.qm' 2>/dev/null | head -1)"
+          if [ -n "$QM" ]; then cp "$QM" "$APP/Contents/Resources/translations/"; else echo "::warning::qtbase_ru.qm not found"; fi
+          du -sh "$APP"
+
+      - name: Check that nothing points outside the app
+        run: |
+          set -euo pipefail
+          bad=0
+          while IFS= read -r f; do
+            if file "$f" | grep -q 'Mach-O'; then
+              deps="$(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -E '^/(opt/homebrew|usr/local)/' || true)"
+              if [ -n "$deps" ]; then echo "::error::$f links outside the app: $deps"; bad=1; fi
+            fi
+          done < <(find INSID.app -type f)
+          exit $bad
+
+      - name: Sign (ad-hoc)
+        run: |
+          codesign --force --entitlements gui/entitlements.xml --deep --sign - INSID.app
+          codesign --verify --deep --strict --verbose=2 INSID.app
+          plutil -p INSID.app/Contents/Info.plist
+
+      - name: Pack INSID-Mac.dmg
+        run: |
+          set -euxo pipefail
+          tiffutil -cathidpicheck scripts/macos/insid-dmg-background.png "scripts/macos/insid-dmg-background@2x.png" -out dmg-background.tiff
+          python3 -m venv dmgvenv
+          dmgvenv/bin/pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: -r scripts/macos/dmgbuild-requirements.txt
+          rm -f INSID-Mac.dmg
+          dmgvenv/bin/dmgbuild -s scripts/macos/insid-dmg-settings.py -D app="$PWD/INSID.app" -D background="$PWD/dmg-background.tiff" INSID INSID-Mac.dmg
+          codesign --force --sign - INSID-Mac.dmg
+          ls -la INSID-Mac.dmg
+
+      - name: Try the app from the DMG as on a Mac without Homebrew
+        run: |
+          set -uxo pipefail
+          hdiutil attach -nobrowse -mountpoint /tmp/insid-dmg INSID-Mac.dmg
+          ls -la /tmp/insid-dmg
+          rm -rf /Applications/INSID.app
+          cp -R /tmp/insid-dmg/INSID.app /Applications/
+          # what the installer window looks like
+          open /tmp/insid-dmg
+          sleep 6
+          screencapture -x dmg-window.png || true
+          hdiutil detach -force /tmp/insid-dmg || true
+          # hide Homebrew and the SDL built into /usr/local: the app must not need them
+          sudo mv /opt/homebrew /opt/homebrew-hidden
+          sudo mv /usr/local/lib /usr/local/lib-hidden
+          /Applications/INSID.app/Contents/MacOS/INSID > insid-run.log 2>&1 &
+          PID=$!
+          sleep 25
+          screencapture -x insid-window.png || true
+          if kill -0 $PID 2>/dev/null; then echo "INSID is running"; ALIVE=1; else echo "::error::INSID quit by itself"; ALIVE=0; fi
+          kill $PID 2>/dev/null || true
+          sleep 2
+          sudo mv /opt/homebrew-hidden /opt/homebrew
+          sudo mv /usr/local/lib-hidden /usr/local/lib
+          tail -n 80 insid-run.log || true
+          test "$ALIVE" = 1
+
+      - name: Keep the DMG and the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: INSID-Mac
+          path: |
+            INSID-Mac.dmg
+            insid-window.png
+            dmg-window.png
+            insid-run.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish for insid.kz (release "latest-mac")
+        if: github.event_name == 'push' && github.ref == 'refs/heads/insid'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-mac --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create latest-mac INSID-Mac.dmg --repo "$GITHUB_REPOSITORY" --title "INSID для Mac" --notes "Сборка $GITHUB_SHA" --target "$GITHUB_SHA"

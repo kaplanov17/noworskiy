@@ -16,6 +16,10 @@
 #include <windows.h>
 #endif
 
+#ifdef Q_OS_MACOS
+#include <insidmac.h>
+#endif
+
 InsidRawMouse::InsidRawMouse(QObject *parent)
 	: QObject(parent)
 {
@@ -52,6 +56,25 @@ bool InsidRawMouse::Start(QWindow *window)
 	active = true;
 	ClipToCenter();
 	return true;
+#elif defined(Q_OS_MACOS)
+	if(active)
+		return true;
+	this->window = window;
+	const QPoint center = window->mapToGlobal(QPoint(window->width() / 2, window->height() / 2));
+	mac_mouse = InsidMacMouseStart(&InsidRawMouse::MacDelta, this, center.x(), center.y());
+	if(!mac_mouse)
+	{
+		qWarning() << "INSID input: the macOS mouse capture is not available";
+		return false;
+	}
+	active = true;
+	// keep the frozen cursor in the middle of the window when it moves, is resized or goes full screen,
+	// so clicks always land on the game and never on another program
+	connect(window, &QWindow::xChanged, this, &InsidRawMouse::ParkMacCursor);
+	connect(window, &QWindow::yChanged, this, &InsidRawMouse::ParkMacCursor);
+	connect(window, &QWindow::widthChanged, this, &InsidRawMouse::ParkMacCursor);
+	connect(window, &QWindow::heightChanged, this, &InsidRawMouse::ParkMacCursor);
+	return true;
 #else
 	Q_UNUSED(window);
 	return false;
@@ -71,7 +94,32 @@ void InsidRawMouse::Stop()
 	rid.hwndTarget = nullptr;
 	RegisterRawInputDevices(&rid, 1, sizeof(rid));
 	ClipCursor(nullptr);
+#elif defined(Q_OS_MACOS)
+	if(!active)
+		return;
+	active = false;
+	if(window)
+		disconnect(window, nullptr, this, nullptr);
+	InsidMacMouseStop(mac_mouse);
+	mac_mouse = nullptr;
 #endif
+}
+
+void InsidRawMouse::ParkMacCursor()
+{
+#ifdef Q_OS_MACOS
+	if(!active || !window || !mac_mouse)
+		return;
+	const QPoint center = window->mapToGlobal(QPoint(window->width() / 2, window->height() / 2));
+	InsidMacMousePark(mac_mouse, center.x(), center.y());
+#endif
+}
+
+void InsidRawMouse::MacDelta(double dx, double dy, void *user)
+{
+	InsidRawMouse *self = static_cast<InsidRawMouse *>(user);
+	if(self && self->active)
+		emit self->Delta(dx, dy);
 }
 
 void InsidRawMouse::ClipToCenter()

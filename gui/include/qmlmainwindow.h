@@ -340,6 +340,7 @@ private:
     bool insidHandleKey(QKeyEvent *event);
     void insidEscReset();
     InsidRawMouse *insid_raw_mouse = nullptr;
+    void *insid_mac_activity = nullptr;   // macOS: keeps App Nap away while a game runs
     int dropped_frames = 0;
     bool is_window_adjustable = false;
     bool is_stream_window_adjustable = false;

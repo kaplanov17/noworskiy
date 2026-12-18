@@ -44,6 +44,8 @@ Item {
     property var info: ({})               // price, discounts, support contacts for the home screen
     property bool controlsVisible: false
     property bool pinging: false
+    // on the Mac some keys are different (Option, Command, fn), the hints follow
+    readonly property bool mac: Qt.platform.os === "osx" || Qt.platform.os === "macos"
     property var pingResult: null         // {ms, text}
     readonly property var keysShort: [
         { k: "W A S D", a: "ходьба" }, { k: "Мышь", a: "камера" },
@@ -55,17 +57,17 @@ Item {
         { k: "W A S D", a: "ходьба" }, { k: "Мышь", a: "камера" }, { k: "ЛКМ", a: "стрельба" },
         { k: "ПКМ", a: "прицел" }, { k: "Shift", a: "бег, ещё раз — спринт" }, { k: "Пробел", a: "прыжок, залезть" },
         { k: "C", a: "присесть, скрытность" }, { k: "E", a: "удар" }, { k: "R", a: "перезарядка" },
-        { k: "F", a: "сесть в машину" }, { k: "Q", a: "укрытие" }, { k: "Caps Lock", a: "выбор оружия" },
+        { k: "F", a: "сесть в машину" }, { k: "Q", a: "укрытие" }, { k: mac ? "Tab" : "Caps Lock", a: "выбор оружия" },
         { k: "X", a: "посмотреть назад" }, { k: "V", a: "камера" }, { k: "M", a: "меню действий (удерживать)" },
         { k: "↑", a: "телефон" }, { k: "Esc", a: "пауза и карта" },
-        { k: "Esc (держать 3 с)", a: "меню: выйти из игры" }, { k: "Ctrl + Alt", a: "освободить курсор" }
+        { k: "Esc (держать 3 с)", a: "меню: выйти из игры" }, { k: mac ? "Ctrl + Option" : "Ctrl + Alt", a: "освободить курсор" }
     ]
     readonly property var keysCar: [
         { k: "1", a: "переключить: пешком / за рулём" }, { k: "W", a: "газ" }, { k: "S", a: "тормоз, задний ход" },
         { k: "A D", a: "руль" }, { k: "Пробел", a: "ручник" }, { k: "ЛКМ", a: "стрельба из машины" },
         { k: "ПКМ", a: "прицел" }, { k: "F", a: "выйти из машины" }, { k: "E", a: "гудок" },
-        { k: "F9 / F10", a: "чувствительность мыши" }, { k: "Alt + Tab", a: "свернуть, игра не прервётся" },
-        { k: "F11 / Alt + Enter", a: "полный экран / окно" }
+        { k: mac ? "fn + F9 / F10" : "F9 / F10", a: "чувствительность мыши" }, { k: mac ? "⌘ + Tab" : "Alt + Tab", a: "свернуть, игра не прервётся" },
+        { k: mac ? "Ctrl + ⌘ + F" : "F11 / Alt + Enter", a: "полный экран / окно" }
     ]
     property string newBuild: ""          // a newer app build is published (its commit)
     property string newBuildUrl: ""

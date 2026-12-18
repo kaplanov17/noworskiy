@@ -740,8 +740,23 @@ bool QmlBackend::discoveryEnabled() const
 
 void QmlBackend::setDiscoveryEnabled(bool enabled)
 {
+#ifdef Q_OS_MACOS
+    // INSID: players connect over the internet and never need to look for consoles at home.
+    // On the Mac looking for them would make the system ask for "local network" access on
+    // the first launch, so it only runs on the owner's console list (Ctrl+Shift+F12).
+    if (!insid_local_discovery)
+        enabled = false;
+#endif
     discovery_manager.SetActive(enabled);
     emit discoveryEnabledChanged();
+}
+
+void QmlBackend::insidAllowLocalDiscovery(bool allow)
+{
+    if (insid_local_discovery == allow)
+        return;
+    insid_local_discovery = allow;
+    setDiscoveryEnabled(allow || !session);
 }
 
 QmlBackend::PsnConnectState QmlBackend::connectState() const

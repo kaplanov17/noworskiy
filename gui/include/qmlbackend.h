@@ -203,6 +203,8 @@ public:
     // INSID: connect to the console with the data the server returned for "Play"
     Q_INVOKABLE bool insidConnect(const QVariantMap &play);
     Q_INVOKABLE void copyText(const QString &text) const;
+    // INSID: on the Mac the search for consoles at home runs only on the owner's console list
+    Q_INVOKABLE void insidAllowLocalDiscovery(bool allow);
     Q_INVOKABLE void stopSession(bool sleep);
     Q_INVOKABLE void sessionGoHome();
     Q_INVOKABLE void enterPin(const QString &pin);
@@ -350,6 +352,7 @@ private:
     int insid_booking_id = 0;
     int insid_warn_seconds = 600;
     QString insid_end_reason;
+    bool insid_local_discovery = false;   // macOS only, see setDiscoveryEnabled
     bool settings_allocd = false;
     HostMAC auto_connect_mac = {};
     QString auto_connect_nickname = "";

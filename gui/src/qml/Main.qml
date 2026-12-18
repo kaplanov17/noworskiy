@@ -150,6 +150,7 @@ Item {
         if (!insidAdmin && !classicMode)
             return;
         classicMode = !classicMode;
+        Chiaki.insidAllowLocalDiscovery(classicMode);
         stack.replace(stack.get(0), classicMode ? classicViewComponent : mainViewComponent, {}, StackView.Immediate);
     }
 
