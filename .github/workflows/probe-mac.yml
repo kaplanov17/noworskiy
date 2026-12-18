@@ -1,0 +1,13 @@
+name: Probe Mac runners
+on:
+  push:
+    branches: [insid-probe]
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: sw_vers; uname -m
