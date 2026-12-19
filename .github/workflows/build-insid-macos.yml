@@ -102,8 +102,10 @@ jobs:
           ln -sf libvulkan.1.dylib "$APP/Contents/Frameworks/vulkan"
           # Russian for the app menu in the menu bar ("Скрыть INSID", "Завершить INSID")
           mkdir -p "$APP/Contents/Resources/translations"
-          QM="$(find -L "$(brew --prefix)/Cellar/qttranslations" "$QT/" -name 'qtbase_ru.qm' 2>/dev/null | head -1)"
-          if [ -n "$QM" ]; then cp "$QM" "$APP/Contents/Resources/translations/"; else echo "::warning::qtbase_ru.qm not found"; fi
+          RU="$(find -L "$(brew --prefix)/Cellar/qttranslations" "$(brew --prefix)/share/qt" "$QT/" \( -name 'qtbase_ru.qm' -o -name 'qt_ru.qm' \) 2>/dev/null || true)"
+          echo "Russian Qt texts found: $RU"
+          for f in $RU; do cp "$f" "$APP/Contents/Resources/translations/"; done
+          [ -n "$RU" ] || echo "::warning::Qt's Russian texts not found, the menu bar stays in English"
           du -sh "$APP"
 
       - name: Check that nothing points outside the app

@@ -153,7 +153,8 @@ int real_main(int argc, char *argv[])
 	// the build puts Qt's Russian translation next to the app.
 	{
 		QTranslator *qt_ru = new QTranslator(&app);
-		if(qt_ru->load(QLocale(QLocale::Russian), "qtbase", "_", QCoreApplication::applicationDirPath() + "/../Resources/translations"))
+		const QString dir = QCoreApplication::applicationDirPath() + "/../Resources/translations";
+		if(qt_ru->load(QLocale(QLocale::Russian), "qtbase", "_", dir) || qt_ru->load(QLocale(QLocale::Russian), "qt", "_", dir))
 			app.installTranslator(qt_ru);
 		else
 			delete qt_ru;
