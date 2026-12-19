@@ -1,5 +1,5 @@
 name: Build INSID for Mac (Apple Silicon)
-# (retried: GitHub had no free Mac on the first tries)
+# (retried: GitHub had no free Mac on some tries, r4)
 
 # INSID.app for Macs with Apple M1 and newer, packed as INSID-Mac.dmg.
 # A push to the insid branch also publishes it as the "latest-mac" release, which
