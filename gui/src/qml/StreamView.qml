@@ -240,46 +240,20 @@ Item {
         Chiaki.window.insidHideVideo = true;
         Chiaki.session.insidSetInputLocked(true);
         insidLaunchStep = 0;
-        insidLaunchGuard.start();
-        insidLaunchFallback.start();
-        if (Chiaki.window.insidVideoArrived || Chiaki.session.connected)
-            insidBeginPresses();
-    }
-    function insidBeginPresses() {
-        if (!insidLaunching || insidLaunchPress.running || insidLaunchStep > 0)
-            return;
-        insidLaunchPress.interval = 6000;   // the console wakes, signs the profile in, the home screen settles
+        // As the owner set it: the console is up ~18 s after «Играть», so the presses start at 22 s,
+        // and the player gets picture and sound at 30 s.
+        insidLaunchPress.interval = 22000;
         insidLaunchPress.start();
+        insidLaunchGuard.start();
     }
     function insidFinishLaunch() {
         insidLaunchPress.stop();
-        insidLaunchFallback.stop();
         insidLaunchGuard.stop();
         if (Chiaki.window)
             Chiaki.window.insidHideVideo = false;
         if (Chiaki.session)
             Chiaki.session.insidSetInputLocked(false);
         insidLaunching = false;
-    }
-    // the presses start 6 s after the console answers (connected or first picture, whichever is first)
-    Connections {
-        target: Chiaki.window
-        function onInsidVideoArrivedChanged() {
-            if (Chiaki.window.insidVideoArrived)
-                view.insidBeginPresses();
-        }
-    }
-    Connections {
-        target: Chiaki.session
-        function onConnectedChanged() {
-            if (Chiaki.session && Chiaki.session.connected)
-                view.insidBeginPresses();
-        }
-    }
-    Timer {
-        id: insidLaunchFallback
-        interval: 15000         // neither came: press anyway
-        onTriggered: view.insidBeginPresses()
     }
     Component.onDestruction: {
         if (insidLaunching && Chiaki.window)
@@ -289,16 +263,14 @@ Item {
     property var insidLaunchSteps: [
         { button: "right", wait: 1500 },
         { button: "cross", wait: 1500 },
-        { button: "cross", wait: 3500 }    // then the game is starting: show the picture
+        { button: "cross", wait: 0 }
     ]
     property int insidLaunchStep: 0
     Timer {
         id: insidLaunchPress
         onTriggered: {
-            if (!Chiaki.session || view.insidLaunchStep >= view.insidLaunchSteps.length) {
-                view.insidFinishLaunch();
-                return;
-            }
+            if (!Chiaki.session || view.insidLaunchStep >= view.insidLaunchSteps.length)
+                return;         // done: the picture comes at 30 s (insidLaunchGuard)
             const step = view.insidLaunchSteps[view.insidLaunchStep];
             Chiaki.session.insidPressButton(step.button);
             view.insidLaunchStep++;
@@ -308,7 +280,7 @@ Item {
     }
     Timer {
         id: insidLaunchGuard
-        interval: 40000         // no picture at all: don't keep the player behind the splash
+        interval: 30000         // 30 s after «Играть»: picture and sound for the player
         onTriggered: view.insidFinishLaunch()
     }
     readonly property string insidLaunchSubtitle: Chiaki.insidProfileNote || "Ещё пара секунд — и ты в Вайс-Сити."

@@ -981,6 +981,7 @@ void StreamSession::insidSetInputLocked(bool locked)
 	if(!insid_input)
 		return;
 	insid_input->SetLocked(locked);
+	insid_audio_muted = locked;
 	SendFeedbackState();
 }
 
@@ -2073,6 +2074,8 @@ void StreamSession::StopSdeckHaptics()
 void StreamSession::PushAudioFrame(int16_t *og_buf, size_t samples_count)
 {
 	if(!audio_out || !audio_volume)
+		return;
+	if(insid_audio_muted)        // INSID: the PS5 menu isn't heard while the app starts the game
 		return;
 
 	QByteArray buf((int)(samples_count * audio_out_sample_size), 0);

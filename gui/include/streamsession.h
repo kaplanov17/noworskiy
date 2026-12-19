@@ -32,6 +32,7 @@
 #include "controllermanager.h"
 #include "settings.h"
 
+#include <atomic>
 #include <QObject>
 #include <QImage>
 #include <QMouseEvent>
@@ -375,12 +376,14 @@ class StreamSession : public QObject
 		void HandleMousePressEvent(QMouseEvent *event);
 		void HandleMouseMoveEvent(QMouseEvent *event, qreal width, qreal height);
 		// INSID keyboard + mouse mode
+		std::atomic<bool> insid_audio_muted{false};
 		bool InsidMouseMode() const { return insid_input != nullptr; }
 		void HandleMouseDelta(double dx, double dy);
 		void InsidReleaseAll();
 		void InsidTapButton(uint32_t button);
 		// INSID: start the game for the player — the app presses ✕ on the GTA VI tile while the
 		// player's own keys are ignored, so the PS5 menu is never in their hands.
+		// locks the player's input and mutes the game sound while the app starts GTA VI
 		Q_INVOKABLE void insidSetInputLocked(bool locked);
 		Q_INVOKABLE void insidPressCross();
 		// one press of ✕ / ○ / ← / → for the game start sequence (works while the player's keys are locked)
