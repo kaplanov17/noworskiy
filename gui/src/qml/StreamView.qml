@@ -270,16 +270,9 @@ Item {
         if (insidLaunching && Chiaki.window)
             Chiaki.window.insidHideVideo = false;
     }
-    // The PS5 home opens with the focus on the Welcome hub tile. To its right is the last played game
-    // (GTA VI) - or, in a profile that never played, the Game Library, where GTA VI is the second tile
-    // (after ASTRO's PLAYROOM) and needs ✕ twice. ○ first closes the control center if it was left open.
-    //   played before: ○ (nothing) → GTA VI ✕ starts it; the rest lands on the game's loading screen
-    //   never played:  ○ (nothing) → Library ✕ opens it → GTA VI ✕ ✕ starts it
+    // As the owner set it: the d-pad arrow right once, then ✕ twice (nothing else).
     property var insidLaunchSteps: [
-        { button: "circle", wait: 1000 },
-        { button: "right", wait: 1000 },
-        { button: "cross", wait: 2500 },
-        { button: "right", wait: 1000 },
+        { button: "right", wait: 1500 },
         { button: "cross", wait: 1500 },
         { button: "cross", wait: 3500 }    // then the game is starting: show the picture
     ]
