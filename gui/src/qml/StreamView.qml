@@ -241,7 +241,7 @@ Item {
         Chiaki.session.insidSetInputLocked(true);
         insidLaunchStep = 0;
         // As the owner set it: the console is up ~18 s after «Играть», so the presses start at 22 s,
-        // and the player gets picture and sound at 30 s.
+        // and the player gets picture and sound at 35 s.
         insidLaunchPress.interval = 22000;
         insidLaunchPress.start();
         insidLaunchGuard.start();
@@ -259,11 +259,11 @@ Item {
         if (insidLaunching && Chiaki.window)
             Chiaki.window.insidHideVideo = false;
     }
-    // As the owner set it: the d-pad arrow right once, then ✕ three times (nothing else).
+    // As the owner set it: the d-pad arrow right once, then ✕ seven times, every 1.5 s (nothing else).
     property var insidLaunchSteps: [
         { button: "right", wait: 1500 },
-        { button: "cross", wait: 1500 },
-        { button: "cross", wait: 1500 },
+        { button: "cross", wait: 1500 }, { button: "cross", wait: 1500 }, { button: "cross", wait: 1500 },
+        { button: "cross", wait: 1500 }, { button: "cross", wait: 1500 }, { button: "cross", wait: 1500 },
         { button: "cross", wait: 0 }
     ]
     property int insidLaunchStep: 0
@@ -281,7 +281,7 @@ Item {
     }
     Timer {
         id: insidLaunchGuard
-        interval: 30000         // 30 s after «Играть»: picture and sound for the player
+        interval: 35000         // 35 s after «Играть» (the last ✕ is at 32.5 s): picture and sound for the player
         onTriggered: view.insidFinishLaunch()
     }
     readonly property string insidLaunchSubtitle: Chiaki.insidProfileNote || "Ещё пара секунд — и ты в Вайс-Сити."
