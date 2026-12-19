@@ -259,9 +259,10 @@ Item {
         if (insidLaunching && Chiaki.window)
             Chiaki.window.insidHideVideo = false;
     }
-    // As the owner set it: the d-pad arrow right once, then ✕ twice (nothing else).
+    // As the owner set it: the d-pad arrow right once, then ✕ three times (nothing else).
     property var insidLaunchSteps: [
         { button: "right", wait: 1500 },
+        { button: "cross", wait: 1500 },
         { button: "cross", wait: 1500 },
         { button: "cross", wait: 0 }
     ]
