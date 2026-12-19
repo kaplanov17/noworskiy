@@ -41,6 +41,8 @@ jobs:
           brew install --force qt@6 ffmpeg pkgconfig opus openssl@3 cmake ninja nasm protobuf@29 speexdsp libplacebo python-setuptools json-c miniupnpc libevent
           # OpenSSL 4 headers in the Homebrew prefix would shadow openssl@3; the bundled curl needs 3
           brew unlink openssl@4 || true
+          # Qt's own Russian texts (the app menu in the menu bar)
+          brew install qttranslations || true
 
       - name: Install sdl2-compat
         run: |
@@ -110,7 +112,9 @@ jobs:
           bad=0
           while IFS= read -r f; do
             if file "$f" | grep -q 'Mach-O'; then
-              deps="$(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -E '^/(opt/homebrew|usr/local)/' || true)"
+              # a library's own name (its "id") may keep the old path, only what it loads matters
+              id="$(otool -D "$f" | tail -n +2 | head -1)"
+              deps="$(otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -vxF "${id:-//none//}" | grep -E '^/(opt/homebrew|usr/local)/' || true)"
               if [ -n "$deps" ]; then echo "::error::$f links outside the app: $deps"; bad=1; fi
             fi
           done < <(find INSID.app -type f)
