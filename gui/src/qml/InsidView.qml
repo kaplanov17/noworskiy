@@ -465,7 +465,47 @@ Item {
         return b && nowTs >= b.start - 120 && nowTs < b.end;
     }
 
+    // The console needs a minute between two games (it goes to sleep and wakes up again):
+    // «Играть» works from a minute after the booking starts, and a minute after the last game ended.
+    readonly property int consoleRestartSeconds: 60
+    function startWait(b) {
+        if (!b)
+            return 0;
+        // the player's own previous hour ends right here: the game goes on, no restart in between
+        for (let o of bookings || [])
+            if (o.id !== b.id && o.end <= b.start && o.end >= b.start - 90)
+                return 0;
+        return Math.max(0, Math.ceil(b.start + consoleRestartSeconds - nowTs));
+    }
+    function exitWait() {
+        if (!(Chiaki.insidLastExitAt > 0))
+            return 0;
+        return Math.max(0, Math.ceil((Chiaki.insidLastExitAt + consoleRestartSeconds * 1000) / 1000 - (nowTs - skew)));
+    }
+    function playWait(b) {
+        return Math.max(startWait(b), exitWait());
+    }
+    function playWaitNotice(b) {
+        if (!canPlay(b) || playWait(b) <= 0)
+            return "";
+        if (exitWait() >= startWait(b))
+            return "Попробуйте через минуту — приставка перезагружается";
+        if (nowTs >= b.start)
+            return "Подождите минутку — ваша приставка настраивается";
+        return "";
+    }
+    function playLabel(b) {
+        let w = playWait(b);
+        if (w <= 0)
+            return "Играть";
+        return "Играть через " + Math.floor(w / 60) + ":" + pad2(w % 60);
+    }
+
     function play(b) {
+        if (playWait(b) > 0) {
+            toast(playWaitNotice(b) || "Ещё рано: игра начнётся в назначенное время.", false);
+            return;
+        }
         api("POST", "/play", {booking_id: b.id}, function(data) {
             Chiaki.insidBookingId = b.id;
             Chiaki.insidWarnSeconds = data.warn_before_end || 600;
@@ -1415,8 +1455,8 @@ Item {
                         PrimaryButton {
                             big: true
                             visible: view.canPlay(heroText.next)
-                            text: view.busy ? "Подключаю…" : "Играть"
-                            enabled: !view.busy
+                            text: view.busy ? "Подключаю…" : view.playLabel(heroText.next)
+                            enabled: !view.busy && view.playWait(heroText.next) <= 0
                             onClicked: view.play(heroText.next)
                         }
                         PrimaryButton {
@@ -1553,8 +1593,8 @@ Item {
                             }
                             PrimaryButton {
                                 visible: view.canPlay(card.modelData)
-                                text: "Играть"
-                                enabled: !view.busy
+                                text: view.playLabel(card.modelData)
+                                enabled: !view.busy && view.playWait(card.modelData) <= 0
                                 onClicked: view.play(card.modelData)
                             }
                         }
@@ -2382,6 +2422,36 @@ Item {
                 text: "Позже"
                 onClicked: view.newBuildLater = true
             }
+        }
+    }
+
+    // ---------- "wait a minute": the console is restarting between two games ----------
+    Rectangle {
+        id: waitBanner
+        z: 99
+        readonly property var booking: view.nextBooking()
+        readonly property string notice: view.playWaitNotice(booking)
+        readonly property bool shown: notice !== "" && view.toastText === ""
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(waitLabel.implicitWidth + 56, parent.width - 48)
+        height: waitLabel.implicitHeight + 28
+        y: shown ? 22 : -height - 20
+        opacity: shown ? 1 : 0
+        Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+        radius: Math.min(height / 2, 26)
+        color: "#2a1f45"
+        border.width: 1
+        border.color: "#bfaedf"
+        Text {
+            id: waitLabel
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, view.width - 104)
+            text: waitBanner.notice + (waitBanner.notice ? " (" + view.playLabel(waitBanner.booking).replace("Играть через ", "") + ")" : "")
+            color: "white"
+            font.pixelSize: 16
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
         }
     }
 

@@ -1280,6 +1280,9 @@ Item {
             if (!Chiaki.session) {
                 if (view.insidLaunching)
                     view.insidFinishLaunch();
+                // the player left or was thrown out: the console restarts, «Играть» waits a minute
+                if (Chiaki.insidBookingId > 0 && !Chiaki.insidWaking)
+                    Chiaki.insidLastExitAt = Date.now();
                 if (view.insidClosing) {
                     // keep "the game is closing" on screen at least ~2 seconds in total
                     insidFinishTimer.interval = Math.max(50, 2000 - (Date.now() - view.insidClosingSince));

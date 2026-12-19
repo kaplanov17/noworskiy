@@ -103,6 +103,8 @@ class QmlBackend : public QObject
     Q_PROPERTY(bool insidAutostart MEMBER insid_autostart NOTIFY insidSessionChanged)
     // shown while the game starts, e.g. "all personal profiles are taken today"
     Q_PROPERTY(QString insidProfileNote MEMBER insid_profile_note NOTIFY insidSessionChanged)
+    // when the last game ended (local ms): the console needs a minute to restart before «Играть» works again
+    Q_PROPERTY(double insidLastExitAt MEMBER insid_last_exit_at NOTIFY insidSessionChanged)
     // the console did not answer the first time (asleep, or the gate was still opening): the app
     // wakes it and tries again by itself for up to ~50 s; the stream view keeps its splash meanwhile
     Q_PROPERTY(bool insidWaking READ insidWaking NOTIFY insidWakingChanged)
@@ -366,6 +368,7 @@ private:
     QString insid_end_reason;
     bool insid_autostart = true;
     QString insid_profile_note;
+    double insid_last_exit_at = 0.0;
     bool insid_local_discovery = false;   // macOS only, see setDiscoveryEnabled
     // INSID automatic retries: the server's «Играть» answer is kept until the game connects
     bool insidStartAttempt();
