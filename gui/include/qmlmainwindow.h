@@ -164,6 +164,10 @@ public:
     Q_INVOKABLE void presentStartupWarmupFrame(unsigned width, unsigned height, bool hdr);
     // INSID: give the mouse cursor back to the player (menu button and Ctrl+Alt)
     Q_INVOKABLE void insidFreeCursor();
+    // where the keys tab is drawn (window coordinates), so a click there opens the panel instead of the game
+    // ms since the last picture came from the console (-1: none yet), to notice a lost connection
+    Q_INVOKABLE double insidMsSinceFrame() const { return insid_frame_clock.isValid() ? double(insid_frame_clock.elapsed()) : -1.0; }
+    Q_INVOKABLE void insidSetKeysTabRect(qreal x, qreal y, qreal w, qreal h) { insid_keys_tab_rect = QRectF(x, y, w, h); }
     double insidEscProgress() const { return insid_esc_progress; }
     bool insidHideVideo() const { return insid_hide_video; }
     void setInsidHideVideo(bool hide);
@@ -201,6 +205,8 @@ signals:
     void insidHideVideoChanged();
     void insidVideoArrivedChanged();
     void insidMenuRequested();
+    // F1, or a click on the tab at the right edge while the cursor is free: the key layout panel
+    void insidKeysToggleRequested();
 
 private:
     friend class BufferedPlaybackPacerThread;
@@ -344,6 +350,8 @@ private:
     bool insid_esc_fired = false;
     double insid_esc_progress = 0.0;
     bool insid_hide_video = false;
+    QRectF insid_keys_tab_rect;
+    QElapsedTimer insid_frame_clock;
     bool insid_video_arrived = false;
     QElapsedTimer insid_esc_clock;
     QTimer *insid_esc_timer = nullptr;

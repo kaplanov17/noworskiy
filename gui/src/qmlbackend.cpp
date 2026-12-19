@@ -35,6 +35,12 @@
 #include <QDesktopServices>
 #include <QtConcurrent>
 #include <QTimer>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QStandardPaths>
+#include <QProcess>
+#include <QFile>
+#include <QDir>
 
 extern "C" {
 #include <chiaki/time.h>
@@ -2913,4 +2919,64 @@ void PsnConnectionWorker::ConnectPsnConnection(StreamSession *session, const QSt
 {
     ChiakiErrorCode result = session->ConnectPsnConnection(duid, ps5);
     emit resultReady(result);
+}
+
+
+bool QmlBackend::insidCanSelfUpdate() const
+{
+#ifdef Q_OS_WIN
+    return true;
+#else
+    return false;
+#endif
+}
+
+// Downloads the new installer next to the temporary files, starts it silently (the INSID installer
+// closes this app, puts the new version in the same place and opens it again) and quits.
+void QmlBackend::insidSelfUpdate(const QString &url)
+{
+#ifdef Q_OS_WIN
+    static QNetworkAccessManager *nam = nullptr;
+    if (!nam)
+        nam = new QNetworkAccessManager(this);
+    QNetworkRequest request{QUrl(url)};
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
+    QNetworkReply *reply = nam->get(request);
+    connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 got, qint64 total) {
+        if (total > 0)
+            emit insidUpdateProgress(double(got) / double(total));
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            qCWarning(chiakiGui) << "INSID update: download failed:" << reply->errorString();
+            emit insidUpdateFailed(QStringLiteral("Не получилось скачать обновление. Проверь интернет и попробуй ещё раз."));
+            return;
+        }
+        const QByteArray data = reply->readAll();
+        // a real installer is several megabytes and starts with "MZ"
+        if (data.size() < 1000000 || !data.startsWith("MZ")) {
+            emit insidUpdateFailed(QStringLiteral("Обновление скачалось с ошибкой. Попробуй ещё раз."));
+            return;
+        }
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+        const QString path = QDir(dir).filePath(QStringLiteral("INSID-Setup-update.exe"));
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(data) != data.size()) {
+            emit insidUpdateFailed(QStringLiteral("Не получилось сохранить обновление на диск."));
+            return;
+        }
+        file.close();
+        const QStringList args = {QStringLiteral("/VERYSILENT"), QStringLiteral("/SUPPRESSMSGBOXES"),
+                                  QStringLiteral("/NORESTART"), QStringLiteral("/CLOSEAPPLICATIONS")};
+        if (!QProcess::startDetached(path, args)) {
+            emit insidUpdateFailed(QStringLiteral("Не получилось запустить установку обновления."));
+            return;
+        }
+        emit insidUpdateProgress(1.0);
+        QTimer::singleShot(300, qApp, &QCoreApplication::quit);
+    });
+#else
+    Q_UNUSED(url);
+#endif
 }

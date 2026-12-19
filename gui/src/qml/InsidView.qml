@@ -72,6 +72,18 @@ Item {
     property string newBuild: ""          // a newer app build is published (its commit)
     property string newBuildUrl: ""
     property bool newBuildLater: false
+    // the app updates itself on Windows ("Обновить"), elsewhere the new version is downloaded in the browser
+    readonly property bool canSelfUpdate: Chiaki.insidCanSelfUpdate()
+    property bool updating: false
+    property real updateProgress: 0
+    Connections {
+        target: Chiaki
+        function onInsidUpdateProgress(fraction) { view.updateProgress = fraction; }
+        function onInsidUpdateFailed(message) {
+            view.updating = false;
+            view.toast(message, true);
+        }
+    }
     property string paymentUrl: ""
     property string waitingSummary: ""
     property real waitingSince: 0
@@ -1665,7 +1677,7 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 26
                             spacing: 14
-                            InfoTitle { text: "Цены и скидки"; note: "без подписок" }
+                            InfoTitle { text: "Цены и скидки" }
                             Row {
                                 spacing: 10
                                 Text {
@@ -1760,11 +1772,10 @@ Item {
                             anchors.fill: parent
                             anchors.margins: 26
                             spacing: 12
-                            InfoTitle { text: "Поддержка"; note: "отвечаем живые люди" }
+                            InfoTitle { text: "Поддержка" }
                             Text {
                                 width: parent.width
-                                text: "Не запускается, тормозит картинка или вопрос по оплате — напиши, разберёмся."
-                                      + (view.info.support && view.info.support.email ? "\nПочта: " + view.info.support.email : "")
+                                text: "Не запускается, тормозит картинка или вопрос по оплате — напиши нам в Telegram, разберёмся."
                                 color: "#d6c9ee"
                                 font.pixelSize: 15
                                 wrapMode: Text.WordWrap
@@ -1782,13 +1793,7 @@ Item {
                             }
                             GhostButton {
                                 implicitHeight: 48
-                                visible: !!(view.info.support && view.info.support.email)
-                                text: "Написать на почту"
-                                onClicked: Qt.openUrlExternally("mailto:" + view.info.support.email)
-                            }
-                            GhostButton {
-                                implicitHeight: 48
-                                visible: !(view.info.support && (view.info.support.telegram_url || view.info.support.email))
+                                visible: !(view.info.support && view.info.support.telegram_url)
                                 text: "Сайт insid.kz"
                                 onClicked: Qt.openUrlExternally(view.info.site || "https://insid.kz")
                             }
@@ -2406,7 +2411,9 @@ Item {
                 font.weight: Font.DemiBold
             }
             Text {
-                text: "аккаунт и брони сохранятся"
+                text: view.updating ? (view.updateProgress >= 1 ? "устанавливаю, INSID сейчас откроется заново"
+                                                                : "скачиваю… " + Math.round(view.updateProgress * 100) + "%")
+                                    : "аккаунт и брони сохранятся"
                 color: "#d6c9ee"
                 font.pixelSize: 15
                 elide: Text.ElideRight
@@ -2414,15 +2421,37 @@ Item {
                 Layout.maximumWidth: implicitWidth
             }
             PrimaryButton {
-                text: "Скачать"
-                onClicked: Qt.openUrlExternally(view.newBuildUrl)
+                text: view.canSelfUpdate ? "Обновить" : "Скачать"
+                enabled: !view.updating
+                onClicked: {
+                    if (view.canSelfUpdate) {
+                        view.updating = true;
+                        view.updateProgress = 0;
+                        Chiaki.insidSelfUpdate(view.newBuildUrl);
+                    } else {
+                        Qt.openUrlExternally(view.newBuildUrl);
+                    }
+                }
             }
             GhostButton {
                 implicitHeight: 48
+                visible: !view.updating
                 text: "Позже"
                 onClicked: view.newBuildLater = true
             }
         }
+    }
+
+    // ---------- which version is installed (bottom right, small) ----------
+    Text {
+        z: 90
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 10
+        text: "Версия " + (Chiaki.insidBuild ? Chiaki.insidBuild.substring(0, 7) : "без номера")
+        color: "white"
+        opacity: 0.75
+        font.pixelSize: 12
     }
 
     // ---------- "wait a minute": the console is restarting between two games ----------

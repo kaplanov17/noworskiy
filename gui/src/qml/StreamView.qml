@@ -163,6 +163,9 @@ Item {
             subtitle: sessionError ? errorTextLabel.text
                       : loadingView.waking ? "Она спала или ещё заканчивает прошлую игру. Обычно это меньше минуты."
                       : loadingView.launching ? view.insidLaunchSubtitle : "Приятной игры!"
+            tips: sessionError || Chiaki.insidBookingId <= 0 ? ""
+                  : "Рекомендуем играть по кабелю — так картинка лучше. По Wi‑Fi — лучше в сети 5 ГГц.\n"
+                    + "Меню и выход из игры — зажми Esc на 3 секунды. Все клавиши — F1."
         }
 
         // chiaki fills these in on errors; they are shown through the splash above
@@ -283,6 +286,47 @@ Item {
         id: insidLaunchGuard
         interval: 35000         // 35 s after «Играть» (the last ✕ is at 32.5 s): picture and sound for the player
         onTriggered: view.insidFinishLaunch()
+    }
+    // INSID: the picture stopped coming (the internet dropped): say so over the game until it comes back
+    property bool insidNetLost: false
+    readonly property string insidNetTitle: "Сетевое подключение потеряно"
+    readonly property string insidNetText: "Проверь интернет. Лучше всего подключи компьютер кабелем напрямую к роутеру. Как только связь вернётся, игра продолжится."
+    Timer {
+        interval: 500
+        repeat: true
+        running: Chiaki.session !== null && Chiaki.insidBookingId > 0
+        onTriggered: {
+            const watching = Chiaki.session && Chiaki.session.connected && !view.sessionLoading && !view.sessionError
+                             && !view.insidLaunching && !view.insidClosing;
+            const ms = Chiaki.window.insidMsSinceFrame();
+            view.insidNetLost = watching && ms > 2500;
+        }
+    }
+    onInsidNetLostChanged: Chiaki.window.requestOverlayUpdate()
+    InsidSplash {
+        anchors.fill: parent
+        z: 1400
+        visible: view.insidNetLost && !view.useSeparateMenuWindow
+        busy: true
+        title: view.insidNetTitle
+        subtitle: view.insidNetText
+    }
+    // with the OpenGL picture nothing can be drawn over the video, so here it's a window on top
+    Window {
+        visible: view.insidNetLost && view.useSeparateMenuWindow && view.separateStatsWidth > 0
+        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput
+        color: "#1a0f2e"
+        transientParent: view.hostWindow
+        x: view.separateStatsX
+        y: view.separateStatsY
+        width: view.separateStatsWidth
+        height: view.separateStatsHeight
+        InsidSplash {
+            anchors.fill: parent
+            busy: true
+            title: view.insidNetTitle
+            subtitle: view.insidNetText
+        }
     }
     readonly property string insidLaunchSubtitle: Chiaki.insidProfileNote || "Ещё пара секунд — и ты в Вайс-Сити."
 
@@ -1389,6 +1433,19 @@ Item {
     }
 
     // INSID: hold Esc for 3 seconds — menu with "free the cursor" and "end the game"
+    InsidKeysPanel {
+        id: keysPanel
+        anchors.fill: parent
+        z: 1450
+        separateMode: view.useSeparateMenuWindow
+        hostWindow: view.hostWindow
+        windowX: view.separateStatsX
+        windowY: view.separateStatsY
+        windowWidth: view.separateStatsWidth
+        windowHeight: view.separateStatsHeight
+        blocked: view.insidClosing || view.sessionLoading || view.insidLaunching || Chiaki.insidWaking
+                 || gameMenu.open || Chiaki.insidBookingId <= 0
+    }
     InsidGameMenu {
         id: gameMenu
         anchors.fill: parent

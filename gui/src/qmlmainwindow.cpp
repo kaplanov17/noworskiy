@@ -3042,6 +3042,9 @@ void QmlMainWindow::presentFrame(ChiakiFfmpegFrame frame, int32_t frames_lost, q
     if (!frame.frame)
         return;
 
+    if (!startup_warmup_frame_active)
+        insid_frame_clock.restart();
+
     // INSID: the PS5 menu must not be seen while the app starts the game; the splash stays up
     if (insid_hide_video && !startup_warmup_frame_active) {
         av_frame_free(&frame.frame);
@@ -7770,6 +7773,15 @@ bool QmlMainWindow::insidHandleKey(QKeyEvent *event)
         return true;
     }
 
+    // F1: the key layout (INSID's own key, the game never gets it)
+    if (event->key() == Qt::Key_F1) {
+        if (press && !event->isAutoRepeat()) {
+            insidReleaseMouse();     // the panel has buttons: the cursor has to be free
+            emit insidKeysToggleRequested();
+        }
+        return true;
+    }
+
     if (event->key() != Qt::Key_Escape)
         return false;
     if (event->isAutoRepeat())
@@ -7859,6 +7871,10 @@ void QmlMainWindow::insidMouseEvent(QMouseEvent *event)
 {
     switch (event->type()) {
     case QEvent::MouseButtonPress:
+        if (!insid_mouse_captured && insid_keys_tab_rect.contains(event->position())) {
+            emit insidKeysToggleRequested();
+            return;
+        }
         if (!insid_mouse_captured) {
             // the first click only takes the mouse, it does not shoot
             insidCaptureMouse();

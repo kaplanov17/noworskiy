@@ -58,3 +58,5 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Запустить INSID"; Flags: nowait postinstall skipifsilent
+; the app updated itself (silent install): open the new version again
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent

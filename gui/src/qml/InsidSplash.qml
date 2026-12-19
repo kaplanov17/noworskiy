@@ -8,6 +8,7 @@ Item {
     property string title: ""
     property string subtitle: ""
     property bool busy: true
+    property string tips: ""           // small lines under the text, e.g. advice while the game starts
     Rectangle { anchors.fill: parent; color: "#1a0f2e" }
     Image {
         anchors.fill: parent
@@ -85,6 +86,29 @@ Item {
             font.pixelSize: 20
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
+        }
+        Item { width: 1; height: 30; visible: splash.tips !== "" }
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: splash.tips !== ""
+            width: Math.min(splash.width - 80, tipsText.implicitWidth + 44)
+            height: tipsText.implicitHeight + 28
+            y: 0
+            radius: 16
+            color: Qt.rgba(0.05, 0.03, 0.11, 0.55)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.14)
+            Text {
+                id: tipsText
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, splash.width - 124)
+                text: splash.tips
+                color: Qt.rgba(1, 1, 1, 0.92)
+                font.pixelSize: 17
+                lineHeight: 1.3
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+            }
         }
     }
 }

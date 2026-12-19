@@ -216,6 +216,9 @@ public:
     Q_INVOKABLE void copyText(const QString &text) const;
     // INSID: on the Mac the search for consoles at home runs only on the owner's console list
     Q_INVOKABLE void insidAllowLocalDiscovery(bool allow);
+    // INSID: the app updates itself (Windows): downloads the installer, runs it silently, the new version opens
+    Q_INVOKABLE bool insidCanSelfUpdate() const;
+    Q_INVOKABLE void insidSelfUpdate(const QString &url);
     Q_INVOKABLE void stopSession(bool sleep);
     Q_INVOKABLE void sessionGoHome();
     Q_INVOKABLE void enterPin(const QString &pin);
@@ -268,6 +271,8 @@ signals:
     void autoConnectChanged();
     void insidSessionChanged();
     void insidWakingChanged();
+    void insidUpdateProgress(double fraction);
+    void insidUpdateFailed(const QString &message);
     // the game did not start after all attempts (or the stream broke during the game): for the server
     void insidConnectFailed(const QString &code, const QString &text, int attempts, bool duringGame);
     void wakeupStartInitiated();

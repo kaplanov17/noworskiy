@@ -23,7 +23,8 @@ Item {
 
     property bool open: false
     readonly property real progress: Chiaki.window.insidEscProgress
-    readonly property int panelHeight: 300
+    // the menu rows on the left, every key on the right
+    readonly property int panelHeight: Math.min(660, Math.max(300, (separateMode ? windowHeight : height) - 40))
 
     signal endGameRequested()
 
@@ -256,12 +257,12 @@ Item {
             TapHandler { onTapped: gm.close() }
         }
         Column {
+            id: menuRows
             anchors.left: parent.left
-            anchors.right: parent.right
+            width: Math.min(560, parent.width * 0.42)
             anchors.top: menuTitle.bottom
             anchors.topMargin: 14
             anchors.leftMargin: 24
-            anchors.rightMargin: 24
             MenuRow {
                 id: firstRow
                 width: parent.width
@@ -290,6 +291,35 @@ Item {
                 danger: true
                 onActivated: gm.endGame()
                 KeyNavigation.up: backRow
+            }
+        }
+        // the key layout
+        Flickable {
+            id: keysFlick
+            anchors.left: menuRows.right
+            anchors.leftMargin: 40
+            anchors.right: parent.right
+            anchors.rightMargin: 40
+            anchors.top: menuTitle.bottom
+            anchors.topMargin: 18
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 16
+            contentHeight: Math.max(keysLeft.implicitHeight, keysRight.implicitHeight)
+            clip: true
+            Row {
+                spacing: 32
+                InsidKeysList {
+                    id: keysLeft
+                    width: (keysFlick.width - 32) / 2
+                    only: [0]
+                    fontSize: 15
+                }
+                InsidKeysList {
+                    id: keysRight
+                    width: (keysFlick.width - 32) / 2
+                    only: [1, 2]
+                    fontSize: 15
+                }
             }
         }
     }
