@@ -27,13 +27,6 @@ Item {
     property int pricePerHour: 0
     property int maxHours: 12
     property real skew: 0                          // server clock minus this computer's clock, seconds
-    // Every time in the app is shown by Astana (the server's zone, like the site, receipts and e-mails),
-    // whatever zone this computer is set to. The server sends the offset; UTC+5 until it does.
-    property int tzOffset: 5 * 3600
-    // hours between this computer's clock and Astana (Moscow: -2), for the "по Астане" hints
-    readonly property int localDiffHours: Math.round((-(new Date()).getTimezoneOffset() * 60 - tzOffset) / 3600)
-    readonly property string tzNote: localDiffHours === 0 ? "Время — по Астане."
-        : "Время — по Астане (у тебя на " + Math.abs(localDiffHours) + " ч " + (localDiffHours < 0 ? "меньше" : "больше") + ")."
     property real nowTs: Date.now() / 1000
 
     property string selectedDay: ""
@@ -299,8 +292,6 @@ Item {
             if (xhr.status >= 200 && xhr.status < 300) {
                 if (data && data.server_time)
                     skew = data.server_time - Date.now() / 1000;
-                if (data && typeof data.tz_offset === "number")
-                    tzOffset = data.tz_offset;
                 nowTs = Date.now() / 1000 + skew;
                 onOk(data || {});
                 return;
@@ -614,14 +605,14 @@ Item {
         return (n < 10 ? "0" : "") + n;
     }
 
-    // a Date whose UTC fields read as the Astana wall clock at that moment
+    // every time is shown in the player's own local time (the zone set on their computer)
     function zoned(ts) {
-        return new Date((ts + tzOffset) * 1000);
+        return new Date(ts * 1000);
     }
 
     function dayKey(ts) {
         let d = zoned(ts);
-        return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+        return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
     }
 
     function keyDate(key) {
@@ -659,7 +650,7 @@ Item {
 
     function fmtTime(ts) {
         let d = zoned(ts);
-        return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
+        return pad2(d.getHours()) + ":" + pad2(d.getMinutes());
     }
 
     function plural(n, one, few, many) {
@@ -1411,7 +1402,6 @@ Item {
                     Text {
                         text: heroText.live ? "Осталось " + view.fmtDuration(heroText.next.end - view.nowTs) + " · до " + view.fmtTime(heroText.next.end)
                               : (heroText.next ? "Через " + view.fmtDuration(heroText.next.start - view.nowTs) + " · " + view.hoursText(view.bookingHours(heroText.next))
-                                                 + (view.localDiffHours !== 0 ? " · время по Астане" : "")
                                                : "Выбери день и час — и играй в GTA VI со своего компьютера. Без приставки и покупки игры.")
                         color: "#e6dcf7"
                         font.family: view.bodyFont
@@ -1830,7 +1820,6 @@ Item {
                         Text {
                             text: "Нажми на час начала, потом — на последний час."
                                   + (view.pricePerHour ? "  Час — " + view.pricePerHour + " ₽." : "")
-                                  + "  " + view.tzNote
                             color: "#e6dcf7"
                             font.pixelSize: 17
                             wrapMode: Text.WordWrap
