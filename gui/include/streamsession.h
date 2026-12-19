@@ -383,6 +383,8 @@ class StreamSession : public QObject
 		// player's own keys are ignored, so the PS5 menu is never in their hands.
 		Q_INVOKABLE void insidSetInputLocked(bool locked);
 		Q_INVOKABLE void insidPressCross();
+		// one press of ✕ / ○ / ← / → for the game start sequence (works while the player's keys are locked)
+		Q_INVOKABLE void insidPressButton(const QString &name);
 #if CHIAKI_GUI_ENABLE_SPEEX
 		bool ProcessMicFrame(int16_t *echo_buf);
 #endif

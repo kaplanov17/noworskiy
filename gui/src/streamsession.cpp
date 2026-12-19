@@ -989,6 +989,19 @@ void StreamSession::insidPressCross()
 		insid_input->TapButton(CHIAKI_CONTROLLER_BUTTON_CROSS);
 }
 
+void StreamSession::insidPressButton(const QString &name)
+{
+	if(!insid_input)
+		return;
+	uint32_t button = 0;
+	if(name == QLatin1String("cross")) button = CHIAKI_CONTROLLER_BUTTON_CROSS;
+	else if(name == QLatin1String("circle")) button = CHIAKI_CONTROLLER_BUTTON_MOON;
+	else if(name == QLatin1String("left")) button = CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT;
+	else if(name == QLatin1String("right")) button = CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT;
+	if(button)
+		insid_input->TapButton(button);
+}
+
 void StreamSession::InsidReleaseAll()
 {
 	if(!insid_input)

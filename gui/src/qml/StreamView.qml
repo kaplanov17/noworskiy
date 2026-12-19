@@ -237,6 +237,8 @@ Item {
         insidLaunchDone = true;
         insidLaunching = true;
         Chiaki.session.insidSetInputLocked(true);
+        insidLaunchStep = 0;
+        insidLaunchPress.interval = 4500;
         insidLaunchPress.start();
         insidLaunchEnd.start();
     }
@@ -244,17 +246,28 @@ Item {
         if (!sessionLoading && !sessionError)
             insidStartGame();
     }
+    // After the PS5 is switched off (not rest mode) it opens on the Welcome hub, not on the game.
+    // So: ○ leaves the hub, ← ← ← reaches the Welcome tile (always first in the row),
+    // → is the last played game (GTA VI), ✕ starts it. From the game tile the same steps end there too.
+    property var insidLaunchSteps: ["circle", "left", "left", "left", "right", "cross"]
+    property int insidLaunchStep: 0
     Timer {
         id: insidLaunchPress
-        interval: 4500          // the PS5 menu is up and the GTA VI tile has the focus
+        interval: 4500          // the PS5 menu is up, then one press every 0.7 s
+        repeat: true
         onTriggered: {
-            if (Chiaki.session)
-                Chiaki.session.insidPressCross();
+            interval = 700;
+            if (!Chiaki.session || view.insidLaunchStep >= view.insidLaunchSteps.length) {
+                stop();
+                return;
+            }
+            Chiaki.session.insidPressButton(view.insidLaunchSteps[view.insidLaunchStep]);
+            view.insidLaunchStep++;
         }
     }
     Timer {
         id: insidLaunchEnd
-        interval: 12000         // the game is starting (or back on screen if it was already running)
+        interval: 15000         // the game is starting (or back on screen if it was already running)
         onTriggered: {
             view.insidLaunching = false;
             if (Chiaki.session)
