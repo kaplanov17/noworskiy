@@ -1,5 +1,5 @@
 name: Build INSID for Mac (Apple Silicon)
-# (retried: GitHub had no free Mac on some tries, r4)
+# (retried: GitHub had no free Mac on some tries)
 
 # INSID.app for Macs with Apple M1 and newer, packed as INSID-Mac.dmg.
 # A push to the insid branch also publishes it as the "latest-mac" release, which
@@ -102,7 +102,7 @@ jobs:
           ln -sf libvulkan.1.dylib "$APP/Contents/Frameworks/vulkan"
           # Russian for the app menu in the menu bar ("Скрыть INSID", "Завершить INSID")
           mkdir -p "$APP/Contents/Resources/translations"
-          QM="$(find "$QT/" "$(brew --prefix)/share" -name 'qtbase_ru.qm' 2>/dev/null | head -1)"
+          QM="$(find "$QT/" "$(brew --prefix)/opt/qttranslations/" "$(brew --prefix)/share" -name 'qtbase_ru.qm' 2>/dev/null | head -1)"
           if [ -n "$QM" ]; then cp "$QM" "$APP/Contents/Resources/translations/"; else echo "::warning::qtbase_ru.qm not found"; fi
           du -sh "$APP"
 
@@ -163,6 +163,17 @@ jobs:
           sudo mv /usr/local/lib-hidden /usr/local/lib
           tail -n 80 insid-run.log || true
           test "$ALIVE" = 1
+
+      - name: Screenshots in the log (small JPEGs, for checking without downloading)
+        if: always()
+        run: |
+          for f in insid-window.png dmg-window.png; do
+            [ -f "$f" ] || continue
+            sips -s format jpeg -s formatOptions 70 --resampleWidth 1100 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "=====BEGIN ${f%.png}.jpg====="
+            base64 -i "${f%.png}.jpg" | fold -w 76
+            echo "=====END ${f%.png}.jpg====="
+          done
 
       - name: Keep the DMG and the screenshots
         if: always()
