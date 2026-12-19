@@ -241,7 +241,8 @@ Item {
         Chiaki.session.insidSetInputLocked(true);
         insidLaunchStep = 0;
         insidLaunchGuard.start();
-        if (Chiaki.window.insidVideoArrived)
+        insidLaunchFallback.start();
+        if (Chiaki.window.insidVideoArrived || Chiaki.session.connected)
             insidBeginPresses();
     }
     function insidBeginPresses() {
@@ -252,6 +253,7 @@ Item {
     }
     function insidFinishLaunch() {
         insidLaunchPress.stop();
+        insidLaunchFallback.stop();
         insidLaunchGuard.stop();
         if (Chiaki.window)
             Chiaki.window.insidHideVideo = false;
@@ -259,12 +261,25 @@ Item {
             Chiaki.session.insidSetInputLocked(false);
         insidLaunching = false;
     }
+    // the presses start 6 s after the console answers (connected or first picture, whichever is first)
     Connections {
         target: Chiaki.window
         function onInsidVideoArrivedChanged() {
             if (Chiaki.window.insidVideoArrived)
                 view.insidBeginPresses();
         }
+    }
+    Connections {
+        target: Chiaki.session
+        function onConnectedChanged() {
+            if (Chiaki.session && Chiaki.session.connected)
+                view.insidBeginPresses();
+        }
+    }
+    Timer {
+        id: insidLaunchFallback
+        interval: 15000         // neither came: press anyway
+        onTriggered: view.insidBeginPresses()
     }
     Component.onDestruction: {
         if (insidLaunching && Chiaki.window)
