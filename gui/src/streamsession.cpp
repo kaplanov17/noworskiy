@@ -14,6 +14,7 @@
 
 #include <QKeyEvent>
 #include <QMutexLocker>
+#include <QThread>
 #include <QtMath>
 #include <atomic>
 
