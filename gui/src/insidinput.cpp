@@ -269,6 +269,15 @@ void InsidInput::TapButton(uint32_t button)
 	});
 }
 
+void InsidInput::HoldButton(uint32_t button, bool down)
+{
+	if(down)
+		tap_buttons |= button;
+	else
+		tap_buttons &= ~button;
+	Rebuild();
+}
+
 void InsidInput::SetLocked(bool lock)
 {
 	locked = lock;

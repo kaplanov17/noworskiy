@@ -998,8 +998,13 @@ void StreamSession::insidPressButton(const QString &name)
 	else if(name == QLatin1String("circle")) button = CHIAKI_CONTROLLER_BUTTON_MOON;
 	else if(name == QLatin1String("left")) button = CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT;
 	else if(name == QLatin1String("right")) button = CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT;
-	if(button)
-		insid_input->TapButton(button);
+	if(!button)
+		return;
+	// Press and release right here, 80 ms apart. A release left to a timer can come late on a busy
+	// computer, and the PS5 then takes the arrow as held and runs through the whole row.
+	insid_input->HoldButton(button, true);
+	QThread::msleep(80);
+	insid_input->HoldButton(button, false);
 }
 
 void StreamSession::InsidReleaseAll()

@@ -32,6 +32,8 @@ class InsidInput : public QObject
 		void ReleaseAll();
 		// Press a button for a moment (used for a short Esc press: pause in the game).
 		void TapButton(uint32_t button);
+		// press (true) or release (false) a button right now, no timer (for the game start sequence)
+		void HoldButton(uint32_t button, bool down);
 		// While the game is being started for the player, their keys and mouse are ignored.
 		void SetLocked(bool locked);
 		bool Locked() const { return locked; }
