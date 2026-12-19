@@ -102,7 +102,7 @@ jobs:
           ln -sf libvulkan.1.dylib "$APP/Contents/Frameworks/vulkan"
           # Russian for the app menu in the menu bar ("Скрыть INSID", "Завершить INSID")
           mkdir -p "$APP/Contents/Resources/translations"
-          QM="$(find "$QT/" "$(brew --prefix)/opt/qttranslations/" "$(brew --prefix)/share" -name 'qtbase_ru.qm' 2>/dev/null | head -1)"
+          QM="$(find -L "$(brew --prefix)/Cellar/qttranslations" "$QT/" -name 'qtbase_ru.qm' 2>/dev/null | head -1)"
           if [ -n "$QM" ]; then cp "$QM" "$APP/Contents/Resources/translations/"; else echo "::warning::qtbase_ru.qm not found"; fi
           du -sh "$APP"
 
@@ -140,15 +140,15 @@ jobs:
       - name: Try the app from the DMG as on a Mac without Homebrew
         run: |
           set -uxo pipefail
-          hdiutil attach -nobrowse -mountpoint /tmp/insid-dmg INSID-Mac.dmg
-          ls -la /tmp/insid-dmg
+          # mounted the way a double click does it (/Volumes/INSID), so the window shows its background
+          hdiutil attach INSID-Mac.dmg
+          ls -la /Volumes/INSID
           rm -rf /Applications/INSID.app
-          cp -R /tmp/insid-dmg/INSID.app /Applications/
-          # what the installer window looks like
-          open /tmp/insid-dmg
-          sleep 6
+          cp -R /Volumes/INSID/INSID.app /Applications/
+          open /Volumes/INSID
+          sleep 8
           screencapture -x dmg-window.png || true
-          hdiutil detach -force /tmp/insid-dmg || true
+          hdiutil detach -force /Volumes/INSID || true
           # hide Homebrew and the SDL built into /usr/local: the app must not need them
           sudo mv /opt/homebrew /opt/homebrew-hidden
           sudo mv /usr/local/lib /usr/local/lib-hidden
