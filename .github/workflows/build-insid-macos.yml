@@ -1,5 +1,5 @@
 name: Build INSID for Mac (Apple Silicon)
-# (retried: GitHub had no free Mac on the first tries, retry 3)
+# (retried: GitHub had no free Mac on the first tries)
 
 # INSID.app for Macs with Apple M1 and newer, packed as INSID-Mac.dmg.
 # A push to the insid branch also publishes it as the "latest-mac" release, which
@@ -62,7 +62,7 @@ jobs:
         run: |
           # no Qt WebEngine (a browser inside the app, ~200 MB): INSID never shows web pages
           cmake -S . -B build -G "Ninja" -DCMAKE_BUILD_TYPE=Release -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_STEAMDECK_NATIVE=OFF \
-            -DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineQuick=ON -DCMAKE_DISABLE_FIND_PACKAGE_Qt6DBus=ON \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Qt6WebEngineQuick=ON \
             -DOPENSSL_ROOT_DIR="$(brew --prefix)/opt/openssl@3" -DOPENSSL_INCLUDE_DIR="$(brew --prefix)/opt/openssl@3/include" \
             -DOPENSSL_CRYPTO_LIBRARY="$(brew --prefix)/opt/openssl@3/lib/libcrypto.dylib" -DOPENSSL_SSL_LIBRARY="$(brew --prefix)/opt/openssl@3/lib/libssl.dylib" \
             -DCMAKE_PREFIX_PATH="$(brew --prefix)/opt/openssl@3;$(brew --prefix)/opt/qt@6;$(brew --prefix)/opt/protobuf@29"
