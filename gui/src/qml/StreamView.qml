@@ -246,10 +246,9 @@ Item {
         if (!sessionLoading && !sessionError)
             insidStartGame();
     }
-    // After the PS5 is switched off (not rest mode) it opens on the Welcome hub, not on the game.
-    // So: ○ leaves the hub, ← ← ← reaches the Welcome tile (always first in the row),
-    // → is the last played game (GTA VI), ✕ starts it. From the game tile the same steps end there too.
-    property var insidLaunchSteps: ["circle", "left", "left", "left", "right", "cross"]
+    // After switching on or waking from rest mode the PS5 home opens with the focus on the
+    // Welcome hub tile, and the last played game (GTA VI) is the next tile to the right: → then ✕.
+    property var insidLaunchSteps: ["right", "cross"]
     property int insidLaunchStep: 0
     Timer {
         id: insidLaunchPress
@@ -267,7 +266,7 @@ Item {
     }
     Timer {
         id: insidLaunchEnd
-        interval: 15000         // the game is starting (or back on screen if it was already running)
+        interval: 12000         // the game is starting (or back on screen if it was already running)
         onTriggered: {
             view.insidLaunching = false;
             if (Chiaki.session)
