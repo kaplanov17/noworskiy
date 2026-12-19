@@ -1344,8 +1344,12 @@ void StreamSession::DpadSendFeedbackState()
 	state = setsu_state;
 #endif
 
+	// INSID: while the app starts the game nothing of the player's (gamepad included) reaches the PS5
+	const bool insid_locked = insid_input && insid_input->Locked();
 	for(auto controller : controllers)
 	{
+		if(insid_locked)
+			break;
 		auto controller_state = controller->GetState();
 		chiaki_controller_state_or(&state, &state, &controller_state);
 	}
@@ -1353,13 +1357,15 @@ void StreamSession::DpadSendFeedbackState()
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE
 	chiaki_controller_state_or(&state, &state, &sdeck_state);
 #endif
-	chiaki_controller_state_or(&state, &state, &keyboard_state);
+	if(!insid_locked)
+		chiaki_controller_state_or(&state, &state, &keyboard_state);
 	if(insid_input)
 	{
 		ChiakiControllerState insid_state = insid_input->State();
 		chiaki_controller_state_or(&state, &state, &insid_state);
 	}
-	chiaki_controller_state_or(&state, &state, &touch_state);
+	if(!insid_locked)
+		chiaki_controller_state_or(&state, &state, &touch_state);
 
 	if(input_block)
 	{
@@ -1393,7 +1399,8 @@ void StreamSession::DpadSendFeedbackState()
 		if(dpad_touch_id >= 0 && !dpad_touch_stop_timer->isActive())
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
-	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
+	if(!insid_locked)
+		chiaki_controller_state_or(&state, &state, &dpad_touch_state);
 	if(insid_input)
 	{
 		// INSID: players can't open the console's home menu or share/capture from the owner's account
@@ -1412,8 +1419,12 @@ void StreamSession::SendFeedbackState()
 	state = setsu_state;
 #endif
 
+	// INSID: while the app starts the game nothing of the player's (gamepad included) reaches the PS5
+	const bool insid_locked = insid_input && insid_input->Locked();
 	for(auto controller : controllers)
 	{
+		if(insid_locked)
+			break;
 		auto controller_state = controller->GetState();
 		chiaki_controller_state_or(&state, &state, &controller_state);
 	}
@@ -1421,13 +1432,15 @@ void StreamSession::SendFeedbackState()
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE
 	chiaki_controller_state_or(&state, &state, &sdeck_state);
 #endif
-	chiaki_controller_state_or(&state, &state, &keyboard_state);
+	if(!insid_locked)
+		chiaki_controller_state_or(&state, &state, &keyboard_state);
 	if(insid_input)
 	{
 		ChiakiControllerState insid_state = insid_input->State();
 		chiaki_controller_state_or(&state, &state, &insid_state);
 	}
-	chiaki_controller_state_or(&state, &state, &touch_state);
+	if(!insid_locked)
+		chiaki_controller_state_or(&state, &state, &touch_state);
 
 	if(input_block)
 	{
@@ -1461,7 +1474,8 @@ void StreamSession::SendFeedbackState()
 		if(dpad_touch_id >= 0 && !dpad_touch_stop_timer->isActive())
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
-	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
+	if(!insid_locked)
+		chiaki_controller_state_or(&state, &state, &dpad_touch_state);
 	if(insid_input)
 	{
 		// INSID: players can't open the console's home menu or share/capture from the owner's account

@@ -87,6 +87,7 @@ Item {
     StackView.onDeactivated: Chiaki.window.keepVideo = false
 
     Component.onCompleted: {
+        insidPrepareLaunch();
         updateSeparateMenuGeometry();
         updateOverlayInteractionActive();
         Chiaki.window.setStatsOverlayActive(streamStatsVisible);
@@ -145,7 +146,7 @@ Item {
         id: loadingView
         anchors.fill: parent
         // INSID: stays up while the app starts GTA VI, so the PS5 menu never shows
-        readonly property bool launching: view.insidLaunching && !view.insidClosing && !view.useSeparateMenuWindow
+        readonly property bool launching: view.insidLaunching && !view.insidClosing
         // INSID: the console didn't answer the first time, the app wakes it and tries again
         readonly property bool waking: Chiaki.insidWaking && !view.insidClosing
         opacity: sessionError || sessionLoading || launching || waking ? 1.0 : 0.0
@@ -226,71 +227,83 @@ Item {
         }
     }
 
-    // INSID: the game starts by itself. When the picture appears the PS5 shows its menu with the
-    // GTA VI tile in front: the app presses ✕ on it while a splash covers the screen and the
-    // player's keys are ignored, so the PS5 menu (and deleting games or saves there) is never in their hands.
-    property bool insidLaunching: false
+    // INSID: the game starts by itself. Until it is running the picture is held back (our splash
+    // stays up, in every renderer) and the player's keys and gamepad are ignored, so the PS5 menu
+    // (and deleting games or saves there) is never in their hands.
+    property bool insidLaunching: false     // the splash says "Запускаем GTA VI…" and input is locked
     property bool insidLaunchDone: false
-    function insidStartGame() {
+    function insidPrepareLaunch() {
         if (insidLaunchDone || !Chiaki.session || !Chiaki.session.insidMode || !Chiaki.insidAutostart || Chiaki.insidBookingId <= 0)
             return;
         insidLaunchDone = true;
         insidLaunching = true;
+        Chiaki.window.insidHideVideo = true;
         Chiaki.session.insidSetInputLocked(true);
         insidLaunchStep = 0;
-        insidLaunchPress.interval = 4500;
+        insidLaunchGuard.start();
+        if (Chiaki.window.insidVideoArrived)
+            insidBeginPresses();
+    }
+    function insidBeginPresses() {
+        if (!insidLaunching || insidLaunchPress.running || insidLaunchStep > 0)
+            return;
+        insidLaunchPress.interval = 6000;   // the console wakes, signs the profile in, the home screen settles
         insidLaunchPress.start();
-        insidLaunchEnd.start();
     }
-    onSessionLoadingChanged: {
-        if (!sessionLoading && !sessionError)
-            insidStartGame();
+    function insidFinishLaunch() {
+        insidLaunchPress.stop();
+        insidLaunchGuard.stop();
+        if (Chiaki.window)
+            Chiaki.window.insidHideVideo = false;
+        if (Chiaki.session)
+            Chiaki.session.insidSetInputLocked(false);
+        insidLaunching = false;
     }
-    // After switching on or waking from rest mode the PS5 home opens with the focus on the
-    // Welcome hub tile, and the last played game (GTA VI) is the next tile to the right: → then ✕.
-    property var insidLaunchSteps: ["right", "cross"]
+    Connections {
+        target: Chiaki.window
+        function onInsidVideoArrivedChanged() {
+            if (Chiaki.window.insidVideoArrived)
+                view.insidBeginPresses();
+        }
+    }
+    Component.onDestruction: {
+        if (insidLaunching && Chiaki.window)
+            Chiaki.window.insidHideVideo = false;
+    }
+    // The PS5 home opens with the focus on the Welcome hub tile. To its right is the last played game
+    // (GTA VI) - or, in a profile that never played, the Game Library, where GTA VI is the second tile
+    // (after ASTRO's PLAYROOM) and needs ✕ twice. ○ first closes the control center if it was left open.
+    //   played before: ○ (nothing) → GTA VI ✕ starts it; the rest lands on the game's loading screen
+    //   never played:  ○ (nothing) → Library ✕ opens it → GTA VI ✕ ✕ starts it
+    property var insidLaunchSteps: [
+        { button: "circle", wait: 1000 },
+        { button: "right", wait: 1000 },
+        { button: "cross", wait: 2500 },
+        { button: "right", wait: 1000 },
+        { button: "cross", wait: 1500 },
+        { button: "cross", wait: 3500 }    // then the game is starting: show the picture
+    ]
     property int insidLaunchStep: 0
     Timer {
         id: insidLaunchPress
-        interval: 4500          // the PS5 menu is up, then one press every 0.7 s
-        repeat: true
         onTriggered: {
-            interval = 700;
             if (!Chiaki.session || view.insidLaunchStep >= view.insidLaunchSteps.length) {
-                stop();
+                view.insidFinishLaunch();
                 return;
             }
-            Chiaki.session.insidPressButton(view.insidLaunchSteps[view.insidLaunchStep]);
+            const step = view.insidLaunchSteps[view.insidLaunchStep];
+            Chiaki.session.insidPressButton(step.button);
             view.insidLaunchStep++;
+            interval = step.wait;
+            start();
         }
     }
     Timer {
-        id: insidLaunchEnd
-        interval: 12000         // the game is starting (or back on screen if it was already running)
-        onTriggered: {
-            view.insidLaunching = false;
-            if (Chiaki.session)
-                Chiaki.session.insidSetInputLocked(false);
-        }
+        id: insidLaunchGuard
+        interval: 40000         // no picture at all: don't keep the player behind the splash
+        onTriggered: view.insidFinishLaunch()
     }
     readonly property string insidLaunchSubtitle: Chiaki.insidProfileNote || "Ещё пара секунд — и ты в Вайс-Сити."
-    // with the OpenGL picture nothing can be drawn over the video, so the splash is a window on top
-    Window {
-        visible: view.insidLaunching && !view.insidClosing && view.useSeparateMenuWindow && view.separateStatsWidth > 0
-        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
-        color: "#1a0f2e"
-        transientParent: view.hostWindow
-        x: view.separateStatsX
-        y: view.separateStatsY
-        width: view.separateStatsWidth
-        height: view.separateStatsHeight
-        InsidSplash {
-            anchors.fill: parent
-            busy: true
-            title: "Запускаем GTA VI…"
-            subtitle: view.insidLaunchSubtitle
-        }
-    }
 
     InsidSplash {
         id: closingView
@@ -1284,6 +1297,8 @@ Item {
 
         function onSessionChanged() {
             if (!Chiaki.session) {
+                if (view.insidLaunching)
+                    view.insidFinishLaunch();
                 if (view.insidClosing) {
                     // keep "the game is closing" on screen at least ~2 seconds in total
                     insidFinishTimer.interval = Math.max(50, 2000 - (Date.now() - view.insidClosingSince));
@@ -1299,6 +1314,7 @@ Item {
                 errorTitleLabel.text = "";
                 errorTextLabel.text = "";
                 sessionLoading = !(Chiaki.window.loadingTransitionComplete || (Chiaki.settings.audioVideoDisabled & 0x02));
+                view.insidPrepareLaunch();
             }
         }
 

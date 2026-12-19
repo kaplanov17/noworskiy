@@ -2786,6 +2786,20 @@ void QmlMainWindow::requestOverlayUpdate()
     scheduleUpdate(true, UpdateRequestReason::Unknown);
 }
 
+void QmlMainWindow::setInsidHideVideo(bool hide)
+{
+    if (insid_hide_video == hide)
+        return;
+    insid_hide_video = hide;
+    if (hide && insid_video_arrived) {
+        insid_video_arrived = false;
+        emit insidVideoArrivedChanged();
+    }
+    emit insidHideVideoChanged();
+    if (!hide)
+        scheduleUpdate(true);
+}
+
 void QmlMainWindow::presentStartupWarmupFrame(unsigned width, unsigned height, bool hdr)
 {
     if (has_video || width == 0 || height == 0)
@@ -3027,6 +3041,16 @@ void QmlMainWindow::presentFrame(ChiakiFfmpegFrame frame, int32_t frames_lost, q
 
     if (!frame.frame)
         return;
+
+    // INSID: the PS5 menu must not be seen while the app starts the game; the splash stays up
+    if (insid_hide_video && !startup_warmup_frame_active) {
+        av_frame_free(&frame.frame);
+        if (!insid_video_arrived) {
+            insid_video_arrived = true;
+            emit insidVideoArrivedChanged();
+        }
+        return;
+    }
 
     if (bypass_frame_queue) {
         {

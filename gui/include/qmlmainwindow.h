@@ -73,6 +73,9 @@ class QmlMainWindow : public QWindow
     Q_PROPERTY(double pendingFrameAge READ pendingFrameAge NOTIFY pendingFrameAgeChanged)
     // INSID: how far the Esc key has been held (0..1); at 1 the in-game menu opens
     Q_PROPERTY(double insidEscProgress READ insidEscProgress NOTIFY insidEscProgressChanged)
+    // INSID: while the app starts GTA VI in the PS5 menu the picture is held back (our splash stays up)
+    Q_PROPERTY(bool insidHideVideo READ insidHideVideo WRITE setInsidHideVideo NOTIFY insidHideVideoChanged)
+    Q_PROPERTY(bool insidVideoArrived READ insidVideoArrived NOTIFY insidVideoArrivedChanged)
 
 public:
     enum class UpdateRequestReason {
@@ -162,6 +165,9 @@ public:
     // INSID: give the mouse cursor back to the player (menu button and Ctrl+Alt)
     Q_INVOKABLE void insidFreeCursor();
     double insidEscProgress() const { return insid_esc_progress; }
+    bool insidHideVideo() const { return insid_hide_video; }
+    void setInsidHideVideo(bool hide);
+    bool insidVideoArrived() const { return insid_video_arrived; }
     void armVerbosePlaceboQuietWindow();
     bool startupWarmupFrameActive() const { return startup_warmup_frame_active; }
 
@@ -192,6 +198,8 @@ signals:
     void loadingTransitionCompleteChanged();
     void statsOverlayActiveChanged();
     void insidEscProgressChanged();
+    void insidHideVideoChanged();
+    void insidVideoArrivedChanged();
     void insidMenuRequested();
 
 private:
@@ -335,6 +343,8 @@ private:
     bool insid_esc_down = false;
     bool insid_esc_fired = false;
     double insid_esc_progress = 0.0;
+    bool insid_hide_video = false;
+    bool insid_video_arrived = false;
     QElapsedTimer insid_esc_clock;
     QTimer *insid_esc_timer = nullptr;
     bool insidHandleKey(QKeyEvent *event);
