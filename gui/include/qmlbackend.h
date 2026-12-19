@@ -15,6 +15,7 @@
 #include <QFutureWatcher>
 #include <QFuture>
 #include <QAtomicInteger>
+#include <QElapsedTimer>
 #ifdef CHIAKI_HAVE_WEBENGINE
 #include <QQuickWebEngineProfile>
 #include <QWebEngineUrlRequestInterceptor>
@@ -102,6 +103,9 @@ class QmlBackend : public QObject
     Q_PROPERTY(bool insidAutostart MEMBER insid_autostart NOTIFY insidSessionChanged)
     // shown while the game starts, e.g. "all personal profiles are taken today"
     Q_PROPERTY(QString insidProfileNote MEMBER insid_profile_note NOTIFY insidSessionChanged)
+    // the console did not answer the first time (asleep, or the gate was still opening): the app
+    // wakes it and tries again by itself for up to ~50 s; the stream view keeps its splash meanwhile
+    Q_PROPERTY(bool insidWaking READ insidWaking NOTIFY insidWakingChanged)
     Q_PROPERTY(QString insidBuild READ insidBuild CONSTANT)
 
 public:
@@ -204,6 +208,7 @@ public:
 #define INSID_BUILD ""
 #endif
     QString insidBuild() const { return QStringLiteral(INSID_BUILD); }
+    bool insidWaking() const { return insid_waking; }
     // INSID: connect to the console with the data the server returned for "Play"
     Q_INVOKABLE bool insidConnect(const QVariantMap &play);
     Q_INVOKABLE void copyText(const QString &text) const;
@@ -260,6 +265,9 @@ signals:
     void psnCredsExpired();
     void autoConnectChanged();
     void insidSessionChanged();
+    void insidWakingChanged();
+    // the game did not start after all attempts (or the stream broke during the game): for the server
+    void insidConnectFailed(const QString &code, const QString &text, int attempts, bool duringGame);
     void wakeupStartInitiated();
     void wakeupStartFailed();
     void windowTypeUpdated(WindowType type);
@@ -359,6 +367,15 @@ private:
     bool insid_autostart = true;
     QString insid_profile_note;
     bool insid_local_discovery = false;   // macOS only, see setDiscoveryEnabled
+    // INSID automatic retries: the server's «Играть» answer is kept until the game connects
+    bool insidStartAttempt();
+    void setInsidWaking(bool waking);
+    QVariantMap insid_play;
+    int insid_attempts = 0;
+    int insid_generation = 0;
+    bool insid_waking = false;
+    bool insid_connected = false;
+    QElapsedTimer insid_since;
     bool settings_allocd = false;
     HostMAC auto_connect_mac = {};
     QString auto_connect_nickname = "";

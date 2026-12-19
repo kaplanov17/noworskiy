@@ -222,6 +222,47 @@ static bool frame_can_use_direct_render(const AVFrame *frame, bool use_opengl_re
 #define WAKEUP_WAIT_SECONDS 25
 // A wakeup is one UDP packet, so it is resent this often while a session waits for the console to wake
 #define WAKEUP_RESEND_MS 1000
+// INSID: a console in rest mode needs some seconds to wake, so a failed first attempt is retried
+#define INSID_MAX_ATTEMPTS 4
+#define INSID_RETRY_WINDOW_MS 50000
+
+// Failures while connecting that a sleeping (or still busy) console or a gate that is just opening explain
+static bool insidRetryable(ChiakiQuitReason reason)
+{
+    switch (reason)
+    {
+        case CHIAKI_QUIT_REASON_SESSION_REQUEST_UNKNOWN:
+        case CHIAKI_QUIT_REASON_SESSION_REQUEST_CONNECTION_REFUSED:
+        case CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_IN_USE:
+        case CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_CRASH:
+        case CHIAKI_QUIT_REASON_CTRL_UNKNOWN:
+        case CHIAKI_QUIT_REASON_CTRL_CONNECT_FAILED:
+        case CHIAKI_QUIT_REASON_CTRL_CONNECTION_REFUSED:
+        case CHIAKI_QUIT_REASON_STREAM_CONNECTION_UNKNOWN:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// What an INSID player reads when the game could not start (the technical reason goes below it)
+static QString insidQuitText(ChiakiQuitReason reason, bool during_game)
+{
+    if (during_game)
+        return QStringLiteral("Похоже, пропал интернет. Нажми «Играть», чтобы вернуться в игру — время брони идёт.");
+    switch (reason)
+    {
+        case CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_IN_USE:
+            return QStringLiteral("На приставке ещё не закончилась прошлая игра. Подожди минуту и нажми «Играть» снова.");
+        case CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_CRASH:
+            return QStringLiteral("Приставка не смогла начать трансляцию. Нажми «Играть» ещё раз.");
+        case CHIAKI_QUIT_REASON_PSN_REGIST_FAILED:
+        case CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_VERSION_MISMATCH:
+            return QStringLiteral("Приставка не приняла подключение. Напиши в поддержку.");
+        default:
+            return QStringLiteral("Приставка не ответила. Попробуй ещё раз через минуту, а если не получится — напиши в поддержку.");
+    }
+}
 static QMutex chiaki_log_mutex;
 static ChiakiLog *chiaki_log_ctx = nullptr;
 static QtMessageHandler qt_msg_handler = nullptr;
@@ -1182,11 +1223,50 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         if (session != session_for_connections)
             return;
 
-        if (chiaki_quit_reason_is_error(reason)) {
+        if (chiaki_quit_reason_is_error(reason) && !insid_play.isEmpty()) {
+            // INSID: the console may be asleep or the gate still opening -> wake it and try again
+            const bool during_game = insid_connected;
+            const QString code = QString::fromUtf8(chiaki_quit_reason_string(reason))
+                                 + (reason_str.isEmpty() ? QString() : QStringLiteral(" / ") + reason_str);
+            if (!during_game && insidRetryable(reason) && insid_attempts < INSID_MAX_ATTEMPTS
+                && insid_since.elapsed() < INSID_RETRY_WINDOW_MS)
+            {
+                qCInfo(chiakiGui) << "INSID: attempt" << insid_attempts << "failed (" << code << "), trying again";
+                setInsidWaking(true);
+                const int generation = insid_generation;
+                const int delay = insid_attempts == 1 ? 2500 : insid_attempts == 2 ? 4000 : 6000;
+                QTimer::singleShot(delay, this, [this, generation, code] {
+                    if (generation != insid_generation || session || insid_play.isEmpty())
+                        return;
+                    if (insidStartAttempt())
+                        return;
+                    const QString text = insidQuitText(CHIAKI_QUIT_REASON_SESSION_REQUEST_UNKNOWN, false);
+                    setInsidWaking(false);
+                    emit sessionError(QStringLiteral("Не получилось подключиться к приставке"),
+                                      text + QStringLiteral("\n\nКод для поддержки: ") + code);
+                    emit insidConnectFailed(code, text, insid_attempts, false);
+                    insid_play.clear();
+                });
+            }
+            else
+            {
+                const QString text = insidQuitText(reason, during_game);
+                setInsidWaking(false);
+                emit sessionError(during_game ? QStringLiteral("Связь с приставкой оборвалась")
+                                              : QStringLiteral("Не получилось подключиться к приставке"),
+                                  text + QStringLiteral("\n\nКод для поддержки: ") + code);
+                emit insidConnectFailed(code, text, insid_attempts, during_game);
+                insid_play.clear();
+            }
+        } else if (chiaki_quit_reason_is_error(reason)) {
             QString m = tr("Chiaki Session has quit") + ":\n" + chiaki_quit_reason_string(reason);
             if (!reason_str.isEmpty())
                 m += "\n" + tr("Reason") + ": \"" + reason_str + "\"";
             emit sessionError(tr("Session has quit"), m);
+        } else if (!insid_play.isEmpty()) {
+            // the game ended normally (the player left, or the console went to rest mode)
+            insid_play.clear();
+            setInsidWaking(false);
         }
 
         chiaki_log_mutex.lock();
@@ -1569,13 +1649,57 @@ bool QmlBackend::insidConnect(const QVariantMap &play)
         qCWarning(chiakiGui) << "INSID: a session is already running";
         return false;
     }
+    // kept until the game connects: if the console doesn't answer, the app tries again by itself
+    insid_play = play;
+    insid_attempts = 0;
+    insid_connected = false;
+    insid_generation++;
+    insid_since.start();
+    setInsidWaking(false);
+    return insidStartAttempt();
+}
+
+void QmlBackend::setInsidWaking(bool waking)
+{
+    if (insid_waking == waking)
+        return;
+    insid_waking = waking;
+    emit insidWakingChanged();
+}
+
+bool QmlBackend::insidStartAttempt()
+{
+    const QVariantMap play = insid_play;
+    const QString host = play.value("host").toString().trimmed();
+    const QVariantMap keys = play.value("regist").toMap();
+    const QByteArray regist_key = QByteArray::fromBase64(keys.value("regist_key").toString().toLatin1());
+    const QByteArray rp_key = QByteArray::fromBase64(keys.value("rp_key").toString().toLatin1());
+    if (host.isEmpty() || regist_key.size() != 16 || rp_key.size() != 16 || session)
+        return false;
     const ChiakiTarget target = static_cast<ChiakiTarget>(keys.value("target", static_cast<int>(CHIAKI_TARGET_PS5_1)).toInt());
     QString nickname = keys.value("nickname").toString();
     const QString console_pin = keys.value("console_pin").toString();
+    insid_attempts++;
+    qCInfo(chiakiGui) << "INSID: connecting, attempt" << insid_attempts;
 
     window->setWindowAdjustable(false);
-    // Wake the console in case it is in rest mode (the packet goes through the gate like the stream).
-    sendWakeup(host, regist_key, chiaki_target_is_ps5(target));
+    // Wake the console in case it is in rest mode. The packet goes through the gate like the stream,
+    // and the gate lets a new address in within ~2 s after «Играть», so it is sent again a few times.
+    const bool ps5 = chiaki_target_is_ps5(target);
+    sendWakeup(host, regist_key, ps5);
+    const int generation = insid_generation;
+    for (int ms : {1000, 2000, 3500, 6000})
+    {
+        QTimer::singleShot(ms, this, [this, generation, host, regist_key, ps5] {
+            if (generation != insid_generation || insid_connected)
+                return;
+            try {
+                discovery_manager.SendWakeup(host, regist_key, ps5);
+            } catch (const Exception &e) {
+                qCWarning(chiakiGui) << "INSID: failed to resend the wakeup:" << e.what();
+            }
+        });
+    }
 
     bool fullscreen = false, zoom = false, stretch = false;
     switch (settings->GetWindowType()) {
@@ -1631,6 +1755,16 @@ bool QmlBackend::insidConnect(const QVariantMap &play)
                           << profile.bitrate << "kbps codec" << profile.codec << "loss cap" << info.packet_loss_max;
     }
     createSession(info);
+    if (!session)
+        return false;
+    StreamSession *started = session;
+    connect(started, &StreamSession::ConnectedChanged, this, [this, started, generation] {
+        if (session == started && generation == insid_generation && started->IsConnected())
+        {
+            insid_connected = true;
+            setInsidWaking(false);
+        }
+    });
     return true;
 }
 

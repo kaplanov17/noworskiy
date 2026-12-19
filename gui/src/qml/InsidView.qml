@@ -27,6 +27,13 @@ Item {
     property int pricePerHour: 0
     property int maxHours: 12
     property real skew: 0                          // server clock minus this computer's clock, seconds
+    // Every time in the app is shown by Astana (the server's zone, like the site, receipts and e-mails),
+    // whatever zone this computer is set to. The server sends the offset; UTC+5 until it does.
+    property int tzOffset: 5 * 3600
+    // hours between this computer's clock and Astana (Moscow: -2), for the "по Астане" hints
+    readonly property int localDiffHours: Math.round((-(new Date()).getTimezoneOffset() * 60 - tzOffset) / 3600)
+    readonly property string tzNote: localDiffHours === 0 ? "Время — по Астане."
+        : "Время — по Астане (у тебя на " + Math.abs(localDiffHours) + " ч " + (localDiffHours < 0 ? "меньше" : "больше") + ")."
     property real nowTs: Date.now() / 1000
 
     property string selectedDay: ""
@@ -292,6 +299,8 @@ Item {
             if (xhr.status >= 200 && xhr.status < 300) {
                 if (data && data.server_time)
                     skew = data.server_time - Date.now() / 1000;
+                if (data && typeof data.tz_offset === "number")
+                    tzOffset = data.tz_offset;
                 nowTs = Date.now() / 1000 + skew;
                 onOk(data || {});
                 return;
@@ -481,6 +490,10 @@ Item {
             if (!Chiaki.insidConnect(data)) {
                 Chiaki.insidEndsAt = 0;
                 toast("Не удалось подключиться к приставке. Напиши в поддержку.", true);
+                // the admin sees it in the booking's row (e.g. the console's keys are incomplete)
+                api("POST", "/play-error", {booking_id: b.id, code: "app: no keys or address",
+                                            text: "Приложение не смогло начать подключение: от сервера пришли неполные данные приставки.",
+                                            attempts: 0}, function() { }, function() { }, true);
             }
         });
     }
@@ -597,8 +610,18 @@ Item {
     }
 
     // ---------- time and text ----------
+    function pad2(n) {
+        return (n < 10 ? "0" : "") + n;
+    }
+
+    // a Date whose UTC fields read as the Astana wall clock at that moment
+    function zoned(ts) {
+        return new Date((ts + tzOffset) * 1000);
+    }
+
     function dayKey(ts) {
-        return Qt.formatDate(new Date(ts * 1000), "yyyy-MM-dd");
+        let d = zoned(ts);
+        return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
     }
 
     function keyDate(key) {
@@ -635,7 +658,8 @@ Item {
     }
 
     function fmtTime(ts) {
-        return Qt.formatTime(new Date(ts * 1000), "HH:mm");
+        let d = zoned(ts);
+        return pad2(d.getUTCHours()) + ":" + pad2(d.getUTCMinutes());
     }
 
     function plural(n, one, few, many) {
@@ -1387,6 +1411,7 @@ Item {
                     Text {
                         text: heroText.live ? "Осталось " + view.fmtDuration(heroText.next.end - view.nowTs) + " · до " + view.fmtTime(heroText.next.end)
                               : (heroText.next ? "Через " + view.fmtDuration(heroText.next.start - view.nowTs) + " · " + view.hoursText(view.bookingHours(heroText.next))
+                                                 + (view.localDiffHours !== 0 ? " · время по Астане" : "")
                                                : "Выбери день и час — и играй в GTA VI со своего компьютера. Без приставки и покупки игры.")
                         color: "#e6dcf7"
                         font.family: view.bodyFont
@@ -1478,7 +1503,7 @@ Item {
                                     anchors.centerIn: parent
                                     Text {
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        text: new Date(card.modelData.start * 1000).getDate()
+                                        text: view.keyDate(view.dayKey(card.modelData.start)).getDate()
                                         color: "white"
                                         font.family: view.headFont
                                         font.pixelSize: 28
@@ -1486,7 +1511,7 @@ Item {
                                     }
                                     Text {
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        text: new Date(card.modelData.start * 1000).toLocaleDateString(Qt.locale("ru_RU"), "MMM")
+                                        text: view.keyDate(view.dayKey(card.modelData.start)).toLocaleDateString(Qt.locale("ru_RU"), "MMM")
                                         color: "white"
                                         font.pixelSize: 13
                                         opacity: 0.9
@@ -1805,6 +1830,7 @@ Item {
                         Text {
                             text: "Нажми на час начала, потом — на последний час."
                                   + (view.pricePerHour ? "  Час — " + view.pricePerHour + " ₽." : "")
+                                  + "  " + view.tzNote
                             color: "#e6dcf7"
                             font.pixelSize: 17
                             wrapMode: Text.WordWrap

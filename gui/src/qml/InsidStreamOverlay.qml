@@ -46,6 +46,15 @@ Item {
         xhr.send(body ? JSON.stringify(body) : "");
     }
 
+    // The game did not start (or the stream broke): the admin shows it in the booking's row.
+    function reportPlayError(code, text, attempts, duringGame) {
+        if (Chiaki.insidBookingId <= 0)
+            return;
+        api("POST", "/play-error", {booking_id: Chiaki.insidBookingId, code: String(code).substring(0, 80),
+                                    text: String(text).substring(0, 300), attempts: attempts, during_game: duringGame},
+            function() { }, function() { });
+    }
+
     // If the player also booked the next hour(s), move the end without stopping the game.
     function tryExtend() {
         if (extending || extendCheckedFor === Chiaki.insidBookingId)

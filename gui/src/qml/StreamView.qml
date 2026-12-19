@@ -146,17 +146,21 @@ Item {
         anchors.fill: parent
         // INSID: stays up while the app starts GTA VI, so the PS5 menu never shows
         readonly property bool launching: view.insidLaunching && !view.insidClosing && !view.useSeparateMenuWindow
-        opacity: sessionError || sessionLoading || launching ? 1.0 : 0.0
+        // INSID: the console didn't answer the first time, the app wakes it and tries again
+        readonly property bool waking: Chiaki.insidWaking && !view.insidClosing
+        opacity: sessionError || sessionLoading || launching || waking ? 1.0 : 0.0
         visible: opacity
 
         Behavior on opacity { NumberAnimation { duration: 350 } }
 
         InsidSplash {
             anchors.fill: parent
-            busy: (sessionLoading || loadingView.launching) && !sessionError
+            busy: (sessionLoading || loadingView.launching || loadingView.waking) && !sessionError
             title: sessionError ? (errorTitleLabel.text || "Не получилось запустить игру")
+                   : loadingView.waking ? "Будим приставку…"
                    : loadingView.launching ? "Запускаем GTA VI…" : "Игра запускается…"
             subtitle: sessionError ? errorTextLabel.text
+                      : loadingView.waking ? "Она спала или ещё заканчивает прошлую игру. Обычно это меньше минуты."
                       : loadingView.launching ? view.insidLaunchSubtitle : "Приятной игры!"
         }
 
@@ -1274,7 +1278,9 @@ Item {
                     insidFinishTimer.start();
                 } else if (errorTitleLabel.text)
                     closeTimer.start();
-                else
+                else if (Chiaki.insidWaking) {
+                    // the app tries again by itself: keep the splash until the next attempt starts
+                } else
                     root.showMainView();
             } else {
                 sessionError = false;
@@ -1289,7 +1295,14 @@ Item {
             sessionLoading = false;
             errorTitleLabel.text = title;
             errorTextLabel.text = text;
+            // an INSID player needs time to read what happened (the text is in Russian)
+            closeTimer.interval = Chiaki.insidBookingId > 0 ? 9000 : 2000;
             closeTimer.start();
+        }
+
+        // tell the server, so the owner sees it in the admin (and gets a Telegram)
+        function onInsidConnectFailed(code, text, attempts, duringGame) {
+            insidOverlay.reportPlayError(code, text, attempts, duringGame);
         }
 
         function onSessionPinDialogRequested() {
@@ -1349,6 +1362,7 @@ Item {
 
     // INSID: time left of the booking, warning, automatic stop
     InsidStreamOverlay {
+        id: insidOverlay
         anchors.fill: parent
         z: 1000
         separateMode: view.useSeparateMenuWindow
@@ -1373,7 +1387,7 @@ Item {
         windowY: view.separateStatsY
         windowWidth: view.separateStatsWidth
         windowHeight: view.separateStatsHeight
-        blocked: view.insidClosing || view.sessionLoading || view.insidLaunching
+        blocked: view.insidClosing || view.sessionLoading || view.insidLaunching || Chiaki.insidWaking
         onEndGameRequested: view.endGame(false)
     }
 }
