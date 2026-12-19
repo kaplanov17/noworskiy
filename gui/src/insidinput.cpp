@@ -182,6 +182,8 @@ int InsidInput::PhysicalKey(QKeyEvent *event)
 
 bool InsidInput::HandleKey(QKeyEvent *event)
 {
+	if(locked)
+		return true;
 	const bool press = event->type() == QEvent::KeyPress;
 	const int key = PhysicalKey(event);
 
@@ -218,6 +220,8 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 
 void InsidInput::HandleMouseButton(Qt::MouseButton button, bool pressed)
 {
+	if(locked)
+		return;
 	int key;
 	switch(button)
 	{
@@ -237,6 +241,8 @@ void InsidInput::HandleMouseButton(Qt::MouseButton button, bool pressed)
 
 void InsidInput::HandleMouseDelta(double dx, double dy)
 {
+	if(locked)
+		return;
 	samples.append(MouseSample{ clock.nsecsElapsed() / 1e6, dx, invert_y ? -dy : dy });
 	if(!tick_timer->isActive())
 		tick_timer->start();
@@ -261,6 +267,17 @@ void InsidInput::TapButton(uint32_t button)
 		tap_buttons &= ~button;
 		Rebuild();
 	});
+}
+
+void InsidInput::SetLocked(bool lock)
+{
+	locked = lock;
+	held.clear();
+	samples.clear();
+	camera_moving = false;
+	stick_x = stick_y = 0;
+	tick_timer->stop();
+	Rebuild();
 }
 
 void InsidInput::Rebuild()

@@ -470,6 +470,13 @@ Item {
             Chiaki.insidBookingId = b.id;
             Chiaki.insidWarnSeconds = data.warn_before_end || 600;
             Chiaki.insidEndReason = "";
+            // the app starts GTA VI by itself (the admin can turn this off)
+            Chiaki.insidAutostart = !(data.stream && data.stream.autostart === false);
+            let pr = data.profile || {};
+            Chiaki.insidProfileNote = pr.personal ? ""
+                : pr.reason === "no_free" ? "Сегодня все личные профили заняты — ты играешь в общем, прогресс не закрепится за тобой."
+                : pr.reason === "other_console" ? "Эта игра без сохранений: твой профиль сейчас на другой приставке."
+                : "";
             Chiaki.insidEndsAt = (data.ends_at - skew) * 1000;
             if (!Chiaki.insidConnect(data)) {
                 Chiaki.insidEndsAt = 0;

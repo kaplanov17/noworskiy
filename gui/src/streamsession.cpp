@@ -971,8 +971,22 @@ void StreamSession::HandleMouseDelta(double dx, double dy)
 
 void StreamSession::InsidTapButton(uint32_t button)
 {
-	if(insid_input)
+	if(insid_input && !insid_input->Locked())
 		insid_input->TapButton(button);
+}
+
+void StreamSession::insidSetInputLocked(bool locked)
+{
+	if(!insid_input)
+		return;
+	insid_input->SetLocked(locked);
+	SendFeedbackState();
+}
+
+void StreamSession::insidPressCross()
+{
+	if(insid_input)
+		insid_input->TapButton(CHIAKI_CONTROLLER_BUTTON_CROSS);
 }
 
 void StreamSession::InsidReleaseAll()

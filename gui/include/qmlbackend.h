@@ -98,6 +98,10 @@ class QmlBackend : public QObject
     Q_PROPERTY(int insidBookingId MEMBER insid_booking_id NOTIFY insidSessionChanged)
     Q_PROPERTY(int insidWarnSeconds MEMBER insid_warn_seconds NOTIFY insidSessionChanged)
     Q_PROPERTY(QString insidEndReason MEMBER insid_end_reason NOTIFY insidSessionChanged)
+    // the app starts GTA VI for the player when the game connects (can be switched off in the admin)
+    Q_PROPERTY(bool insidAutostart MEMBER insid_autostart NOTIFY insidSessionChanged)
+    // shown while the game starts, e.g. "all personal profiles are taken today"
+    Q_PROPERTY(QString insidProfileNote MEMBER insid_profile_note NOTIFY insidSessionChanged)
     Q_PROPERTY(QString insidBuild READ insidBuild CONSTANT)
 
 public:
@@ -352,6 +356,8 @@ private:
     int insid_booking_id = 0;
     int insid_warn_seconds = 600;
     QString insid_end_reason;
+    bool insid_autostart = true;
+    QString insid_profile_note;
     bool insid_local_discovery = false;   // macOS only, see setDiscoveryEnabled
     bool settings_allocd = false;
     HostMAC auto_connect_mac = {};

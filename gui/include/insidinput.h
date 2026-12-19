@@ -32,6 +32,9 @@ class InsidInput : public QObject
 		void ReleaseAll();
 		// Press a button for a moment (used for a short Esc press: pause in the game).
 		void TapButton(uint32_t button);
+		// While the game is being started for the player, their keys and mouse are ignored.
+		void SetLocked(bool locked);
+		bool Locked() const { return locked; }
 
 		ChiakiControllerState State() const { return state; }
 		bool DrivingMode() const { return driving; }
@@ -54,6 +57,7 @@ class InsidInput : public QObject
 		QTimer *tick_timer;
 		QElapsedTimer clock;
 		uint32_t tap_buttons = 0;
+		bool locked = false;
 
 		double sensitivity;
 		double anti_deadzone;

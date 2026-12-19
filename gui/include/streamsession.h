@@ -160,6 +160,7 @@ class StreamSession : public QObject
 	Q_PROPERTY(bool muted READ GetMuted WRITE SetMuted NOTIFY MutedChanged)
 	Q_PROPERTY(bool cantDisplay READ GetCantDisplay NOTIFY CantDisplayChanged)
 	Q_PROPERTY(int framesLost READ GetFramesLost NOTIFY FramesLostChanged)
+	Q_PROPERTY(bool insidMode READ InsidMouseMode CONSTANT)   // INSID keyboard and mouse layout is on
 
 	private:
 		SessionLog log;
@@ -378,6 +379,10 @@ class StreamSession : public QObject
 		void HandleMouseDelta(double dx, double dy);
 		void InsidReleaseAll();
 		void InsidTapButton(uint32_t button);
+		// INSID: start the game for the player — the app presses ✕ on the GTA VI tile while the
+		// player's own keys are ignored, so the PS5 menu is never in their hands.
+		Q_INVOKABLE void insidSetInputLocked(bool locked);
+		Q_INVOKABLE void insidPressCross();
 #if CHIAKI_GUI_ENABLE_SPEEX
 		bool ProcessMicFrame(int16_t *echo_buf);
 #endif

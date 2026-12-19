@@ -144,16 +144,20 @@ Item {
     Item {
         id: loadingView
         anchors.fill: parent
-        opacity: sessionError || sessionLoading ? 1.0 : 0.0
+        // INSID: stays up while the app starts GTA VI, so the PS5 menu never shows
+        readonly property bool launching: view.insidLaunching && !view.insidClosing && !view.useSeparateMenuWindow
+        opacity: sessionError || sessionLoading || launching ? 1.0 : 0.0
         visible: opacity
 
         Behavior on opacity { NumberAnimation { duration: 350 } }
 
         InsidSplash {
             anchors.fill: parent
-            busy: sessionLoading && !sessionError
-            title: sessionError ? (errorTitleLabel.text || "Не получилось запустить игру") : "Игра запускается…"
-            subtitle: sessionError ? errorTextLabel.text : "Приятной игры!"
+            busy: (sessionLoading || loadingView.launching) && !sessionError
+            title: sessionError ? (errorTitleLabel.text || "Не получилось запустить игру")
+                   : loadingView.launching ? "Запускаем GTA VI…" : "Игра запускается…"
+            subtitle: sessionError ? errorTextLabel.text
+                      : loadingView.launching ? view.insidLaunchSubtitle : "Приятной игры!"
         }
 
         // chiaki fills these in on errors; they are shown through the splash above
@@ -215,6 +219,60 @@ Item {
             if (Chiaki.session)
                 Chiaki.stopSession(false);
             view.finishClosing();
+        }
+    }
+
+    // INSID: the game starts by itself. When the picture appears the PS5 shows its menu with the
+    // GTA VI tile in front: the app presses ✕ on it while a splash covers the screen and the
+    // player's keys are ignored, so the PS5 menu (and deleting games or saves there) is never in their hands.
+    property bool insidLaunching: false
+    property bool insidLaunchDone: false
+    function insidStartGame() {
+        if (insidLaunchDone || !Chiaki.session || !Chiaki.session.insidMode || !Chiaki.insidAutostart || Chiaki.insidBookingId <= 0)
+            return;
+        insidLaunchDone = true;
+        insidLaunching = true;
+        Chiaki.session.insidSetInputLocked(true);
+        insidLaunchPress.start();
+        insidLaunchEnd.start();
+    }
+    onSessionLoadingChanged: {
+        if (!sessionLoading && !sessionError)
+            insidStartGame();
+    }
+    Timer {
+        id: insidLaunchPress
+        interval: 4500          // the PS5 menu is up and the GTA VI tile has the focus
+        onTriggered: {
+            if (Chiaki.session)
+                Chiaki.session.insidPressCross();
+        }
+    }
+    Timer {
+        id: insidLaunchEnd
+        interval: 12000         // the game is starting (or back on screen if it was already running)
+        onTriggered: {
+            view.insidLaunching = false;
+            if (Chiaki.session)
+                Chiaki.session.insidSetInputLocked(false);
+        }
+    }
+    readonly property string insidLaunchSubtitle: Chiaki.insidProfileNote || "Ещё пара секунд — и ты в Вайс-Сити."
+    // with the OpenGL picture nothing can be drawn over the video, so the splash is a window on top
+    Window {
+        visible: view.insidLaunching && !view.insidClosing && view.useSeparateMenuWindow && view.separateStatsWidth > 0
+        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+        color: "#1a0f2e"
+        transientParent: view.hostWindow
+        x: view.separateStatsX
+        y: view.separateStatsY
+        width: view.separateStatsWidth
+        height: view.separateStatsHeight
+        InsidSplash {
+            anchors.fill: parent
+            busy: true
+            title: "Запускаем GTA VI…"
+            subtitle: view.insidLaunchSubtitle
         }
     }
 
@@ -1315,7 +1373,7 @@ Item {
         windowY: view.separateStatsY
         windowWidth: view.separateStatsWidth
         windowHeight: view.separateStatsHeight
-        blocked: view.insidClosing || view.sessionLoading
+        blocked: view.insidClosing || view.sessionLoading || view.insidLaunching
         onEndGameRequested: view.endGame(false)
     }
 }

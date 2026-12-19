@@ -2,7 +2,7 @@ name: Build chiaki-ng msys2 x86 Windows
 
 on:
   push:
-    branches: [main, insid]
+    branches: [main, insid, insid-next]
     paths-ignore:
       - '**.md'
   workflow_dispatch:
@@ -33,7 +33,8 @@ jobs:
           submodules: recursive
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: mingw64
+          # MSYS2 is retiring MINGW64 (packages are being removed since 2026), UCRT64 is the supported one
+          msystem: ucrt64
           update: true
           install: git diffutils
           pacboy: >-
@@ -85,15 +86,15 @@ jobs:
         run: |
           curl -LO https://github.com/streetpea/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win64-gpl-shared-9.0.zip
           unzip ffmpeg-n9.0-latest-win64-gpl-shared-9.0.zip
-          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/bin/." /mingw64/bin
-          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/include/." /mingw64/include
-          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/lib/." /mingw64/lib
+          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/bin/." "$MINGW_PREFIX/bin"
+          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/include/." "$MINGW_PREFIX/include"
+          cp -a "ffmpeg-n9.0-latest-win64-gpl-shared-9.0/lib/." "$MINGW_PREFIX/lib"
 
       - name: Build sdl2-compat
         run: |
-          INSTALL_PREFIX=/mingw64 scripts/build-sdl2-compat.sh .
-          INSTALL_PREFIX=/mingw64 scripts/build-hidapi.sh .
-          cp /mingw64/lib/pkgconfig/sdl2-compat.pc /mingw64/lib/pkgconfig/sdl2.pc
+          INSTALL_PREFIX="$MINGW_PREFIX" scripts/build-sdl2-compat.sh .
+          INSTALL_PREFIX="$MINGW_PREFIX" scripts/build-hidapi.sh .
+          cp "$MINGW_PREFIX/lib/pkgconfig/sdl2-compat.pc" "$MINGW_PREFIX/lib/pkgconfig/sdl2.pc"
 
       - name: Configure chiaki-ng
         run: |
@@ -105,7 +106,7 @@ jobs:
           
       - name: Deploy chiaki-ng
         run: |
-          ./scripts/deploy-windows-msys2.sh chiaki-ng-Win build/gui/chiaki.exe "${{ github.workspace }}/build/third-party/cpp-steam-tools" /mingw64 gui/src/qml
+          ./scripts/deploy-windows-msys2.sh chiaki-ng-Win build/gui/chiaki.exe "${{ github.workspace }}/build/third-party/cpp-steam-tools" "$MINGW_PREFIX" gui/src/qml
 
       - name: Package chiaki-ng
         run: |
@@ -117,7 +118,7 @@ jobs:
           echo "RELEASE_PACKAGE_PATH=${RELEASE_PACKAGE_FILE}" >> $GITHUB_ENV
 
       - name: Package INSID for the website
-        if: github.event_name == 'push' && github.ref == 'refs/heads/insid'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/insid' || github.ref == 'refs/heads/insid-next')
         run: |
           rm -rf INSID INSID-Windows.zip
           cp -r chiaki-ng-Win INSID
@@ -125,7 +126,7 @@ jobs:
           zip -qr INSID-Windows.zip INSID
 
       - name: Build INSID installer
-        if: github.event_name == 'push' && github.ref == 'refs/heads/insid'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/insid' || github.ref == 'refs/heads/insid-next')
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.9
         with:
           path: "scripts/insid.iss"
@@ -140,6 +141,16 @@ jobs:
           gh release delete latest --yes --cleanup-tag --repo $env:GITHUB_REPOSITORY 2>$null
           $global:LASTEXITCODE = 0
           gh release create latest INSID-Setup.exe INSID-Windows.zip --repo $env:GITHUB_REPOSITORY --title "INSID для Windows" --notes "Сборка $env:GITHUB_SHA" --target $env:GITHUB_SHA
+
+      - name: Publish the test version (pre-release "insid-test", players don't get it)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/insid-next'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete insid-test --yes --cleanup-tag --repo $env:GITHUB_REPOSITORY 2>$null
+          $global:LASTEXITCODE = 0
+          gh release create insid-test INSID-Setup.exe INSID-Windows.zip --repo $env:GITHUB_REPOSITORY --prerelease --title "INSID для Windows — пробная версия" --notes "Пробная сборка $env:GITHUB_SHA. Только для проверки владельцем, игрокам её не выдают." --target $env:GITHUB_SHA
 
       - name: Upload chiaki-ng Artifact
         uses: actions/upload-artifact@v7

@@ -80,6 +80,41 @@ Item {
         });
     }
 
+    // Every two minutes (and when the warning is about to show) ask the server when the game ends:
+    // an hour bought during the game extends it, a cancelled one shortens it.
+    property bool statusBusy: false
+    function refreshEnd() {
+        if (statusBusy || Chiaki.insidBookingId <= 0)
+            return;
+        statusBusy = true;
+        api("GET", "/play-status?booking_id=" + Chiaki.insidBookingId, null, function(data) {
+            statusBusy = false;
+            if (!data.ends_at || !data.server_time || Chiaki.insidEndsAt <= 0)
+                return;
+            let skew = data.server_time - Date.now() / 1000;
+            let end = (data.ends_at - skew) * 1000;
+            if (Math.abs(end - Chiaki.insidEndsAt) > 5000)
+                Chiaki.insidEndsAt = end;
+        }, function() {
+            statusBusy = false;
+        });
+    }
+    property bool warnChecked: false
+    onWarnChanged: {
+        if (warn && !warnChecked) {
+            warnChecked = true;
+            refreshEnd();
+        } else if (!warn) {
+            warnChecked = false;
+        }
+    }
+    Timer {
+        interval: 120000
+        repeat: true
+        running: ov.active
+        onTriggered: ov.refreshEnd()
+    }
+
     Timer {
         interval: 1000
         repeat: true

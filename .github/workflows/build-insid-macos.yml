@@ -6,7 +6,7 @@ name: Build INSID for Mac (Apple Silicon)
 
 on:
   push:
-    branches: [insid, insid-mac]
+    branches: [insid, insid-mac, insid-next]
     paths-ignore:
       - '**.md'
   workflow_dispatch:
@@ -188,6 +188,14 @@ jobs:
             insid-run.log
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Publish the test version (pre-release "insid-test-mac", players don't get it)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/insid-next'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete insid-test-mac --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create insid-test-mac INSID-Mac.dmg --repo "$GITHUB_REPOSITORY" --prerelease --title "INSID для Mac — пробная версия" --notes "Пробная сборка $GITHUB_SHA. Только для проверки владельцем, игрокам её не выдают." --target "$GITHUB_SHA"
 
       - name: Publish for insid.kz (release "latest-mac")
         if: github.event_name == 'push' && github.ref == 'refs/heads/insid'
