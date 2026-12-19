@@ -18,6 +18,7 @@
     <file>insid/menu-cursor.svg</file>
     <file>insid/menu-play.svg</file>
     <file>insid/menu-power.svg</file>
+    <file>insid/wifi-off-white.svg</file>
     <file>StreamView.qml</file>
     <file>StreamMenuWindow.qml</file>
     <file>ConfirmDialog.qml</file>

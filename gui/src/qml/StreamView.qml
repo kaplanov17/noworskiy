@@ -296,10 +296,10 @@ Item {
         repeat: true
         running: Chiaki.session !== null && Chiaki.insidBookingId > 0
         onTriggered: {
-            const watching = Chiaki.session && Chiaki.session.connected && !view.sessionLoading && !view.sessionError
+            const watching = Chiaki.session && !view.sessionLoading && !view.sessionError
                              && !view.insidLaunching && !view.insidClosing;
             const ms = Chiaki.window.insidMsSinceFrame();
-            view.insidNetLost = watching && ms > 2500;
+            view.insidNetLost = watching && ms > 2000;
         }
     }
     onInsidNetLostChanged: Chiaki.window.requestOverlayUpdate()
@@ -378,22 +378,42 @@ Item {
         }
     }
 
-    RoundButton {
+    // weak connection: a small grey badge with a white icon and a short caption (INSID style)
+    Rectangle {
         anchors {
             right: parent.right
             top: parent.top
-            margins: 40
+            margins: 28
         }
-        icon.source: "qrc:/icons/discover-off-24px.svg"
-        icon.width: 50
-        icon.height: 50
-        padding: 20
-        checked: true
-        opacity: networkIndicatorTimer.running ? 0.7 : 0.0
+        width: weakRow.implicitWidth + 24
+        height: 40
+        radius: 20
+        color: Qt.rgba(0.32, 0.32, 0.36, 0.72)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.14)
+        opacity: networkIndicatorTimer.running && !view.insidNetLost ? 1.0 : 0.0
         visible: opacity
-        Material.background: Material.accent
-
         Behavior on opacity { NumberAnimation { duration: 400 } }
+        Row {
+            id: weakRow
+            anchors.centerIn: parent
+            spacing: 8
+            Image {
+                anchors.verticalCenter: parent.verticalCenter
+                source: "insid/wifi-off-white.svg"
+                width: 20
+                height: 20
+                sourceSize.width: 40
+                sourceSize.height: 40
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Слабый интернет"
+                color: "white"
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+            }
+        }
 
         Timer {
             id: networkIndicatorTimer
