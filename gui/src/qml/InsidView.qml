@@ -264,7 +264,11 @@ Item {
         if (!Chiaki.insidBuild)
             return;
         api("GET", "/app-version", null, function(d) {
-            if (d.build && d.build !== Chiaki.insidBuild) {
+            // only ever forward: with version numbers on both sides the published one must be higher
+            // (right after a release the server may still name the previous build for a few minutes)
+            let newer = (d.version && Chiaki.insidVersion) ? parseFloat(d.version) > parseFloat(Chiaki.insidVersion)
+                                                          : (!Chiaki.insidVersion && d.build && d.build !== Chiaki.insidBuild);
+            if (newer) {
                 newBuild = d.build;
                 newVersion = d.version || "";
                 newBuildUrl = d.download_url || (Chiaki.settings.insidServer + "/download");
