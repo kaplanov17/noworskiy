@@ -17,6 +17,8 @@ Item {
     property string page: Chiaki.settings.insidToken ? "home" : "login"
     property bool busy: false
     property bool registerMode: false
+    property bool agreeOffer: false
+    property bool agreeData: false
     property bool codeStep: false         // registration / new password: waiting for the code from the email
     property bool resetMode: false        // "Забыли пароль?": set a new password with a code from the email
     property string codeEmail: ""
@@ -355,8 +357,20 @@ Item {
                 toast("Пароли не совпадают.", true);
                 return;
             }
+            if (!agreeOffer) {
+                toast("Отметь галочку про возраст и оферту.", true);
+                return;
+            }
+            if (!agreeData) {
+                toast("Отметь галочку про согласие на обработку данных.", true);
+                return;
+            }
         }
         let body = {email: email, password: password};
+        if (registerMode) {
+            body.agree_offer = agreeOffer;
+            body.agree_data = agreeData;
+        }
         if (registerMode && codeStep) {
             let code = codeField.input.text.replace(/\D/g, "");
             if (code.length !== 6) {
@@ -404,7 +418,8 @@ Item {
                 function(data) { if (data.need_code) showCodeStep(data); });
             return;
         }
-        api("POST", "/register", {email: emailField.input.text.trim(), password: passwordField.input.text},
+        api("POST", "/register", {email: emailField.input.text.trim(), password: passwordField.input.text,
+                                  agree_offer: agreeOffer, agree_data: agreeData},
             function(data) { if (data.need_code) showCodeStep(data); });
     }
 
@@ -1288,6 +1303,56 @@ Item {
                     revealable: true
                     nextItem: emailField.input
                     onAccepted: view.doAuth()
+                }
+                Repeater {
+                    model: (view.registerMode && !view.codeStep && !view.resetMode) ? [
+                        { key: "offer", text: "Мне есть 18 лет, я принимаю условия <a href='offer'>публичной оферты</a>" },
+                        { key: "data", text: "Даю <a href='consent'>согласие на обработку персональных данных</a> и ознакомлен с <a href='privacy'>политикой конфиденциальности</a>" }
+                    ] : []
+                    delegate: RowLayout {
+                        required property var modelData
+                        readonly property bool on: modelData.key === "offer" ? view.agreeOffer : view.agreeData
+                        Layout.fillWidth: true
+                        Layout.topMargin: 2
+                        spacing: 10
+                        Rectangle {
+                            Layout.alignment: Qt.AlignTop
+                            Layout.topMargin: 1
+                            width: 20; height: 20; radius: 5
+                            color: parent.on ? "#ff5c8a" : "transparent"
+                            border.color: parent.on ? "#ff5c8a" : "#8f7cb3"
+                            border.width: 2
+                            Text { anchors.centerIn: parent; text: "✓"; color: "white"; font.pixelSize: 14; font.bold: true; visible: parent.parent.on }
+                            TapHandler {
+                                cursorShape: Qt.PointingHandCursor
+                                onTapped: {
+                                    if (modelData.key === "offer") view.agreeOffer = !view.agreeOffer;
+                                    else view.agreeData = !view.agreeData;
+                                }
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.text
+                            textFormat: Text.StyledText
+                            wrapMode: Text.WordWrap
+                            color: "#dccff2"
+                            linkColor: "white"
+                            font.pixelSize: 14
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            TapHandler {
+                                onTapped: (point) => {
+                                    let link = parent.linkAt(point.position.x, point.position.y);
+                                    if (link) {
+                                        Qt.openUrlExternally((Chiaki.settings.insidServer || "https://insid.kz") + "/" + link);
+                                        return;
+                                    }
+                                    if (modelData.key === "offer") view.agreeOffer = !view.agreeOffer;
+                                    else view.agreeData = !view.agreeData;
+                                }
+                            }
+                        }
+                    }
                 }
                 PrimaryButton {
                     big: true
