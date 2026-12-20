@@ -41,6 +41,7 @@
 #include <QProcess>
 #include <QFile>
 #include <QDir>
+#include <QFileInfo>
 
 extern "C" {
 #include <chiaki/time.h>
@@ -2924,8 +2925,15 @@ void PsnConnectionWorker::ConnectPsnConnection(StreamSession *session, const QSt
 
 bool QmlBackend::insidCanSelfUpdate() const
 {
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN)
     return true;
+#elif defined(Q_OS_MACOS)
+    // only when the app runs from a real .app bundle the user can write to (not straight from the dmg)
+    QDir bundle(QCoreApplication::applicationDirPath());
+    bundle.cdUp();
+    bundle.cdUp();
+    return bundle.path().endsWith(QStringLiteral(".app")) && !bundle.path().startsWith(QStringLiteral("/Volumes/"))
+           && QFileInfo(QFileInfo(bundle.path()).path()).isWritable();
 #else
     return false;
 #endif
@@ -2935,7 +2943,7 @@ bool QmlBackend::insidCanSelfUpdate() const
 // closes this app, puts the new version in the same place and opens it again) and quits.
 void QmlBackend::insidSelfUpdate(const QString &url)
 {
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
     static QNetworkAccessManager *nam = nullptr;
     if (!nam)
         nam = new QNetworkAccessManager(this);
@@ -2954,6 +2962,53 @@ void QmlBackend::insidSelfUpdate(const QString &url)
             return;
         }
         const QByteArray data = reply->readAll();
+#ifdef Q_OS_MACOS
+        // a real dmg is many megabytes and ends with the 512-byte "koly" trailer
+        if (data.size() < 1000000 || data.mid(data.size() - 512, 4) != "koly") {
+            emit insidUpdateFailed(QStringLiteral("Обновление скачалось с ошибкой. Попробуй ещё раз."));
+            return;
+        }
+        const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+        const QString dmg = QDir(dir).filePath(QStringLiteral("INSID-update.dmg"));
+        QFile dmgFile(dmg);
+        if (!dmgFile.open(QIODevice::WriteOnly | QIODevice::Truncate) || dmgFile.write(data) != data.size()) {
+            emit insidUpdateFailed(QStringLiteral("Не получилось сохранить обновление на диск."));
+            return;
+        }
+        dmgFile.close();
+        QDir bundle(QCoreApplication::applicationDirPath());
+        bundle.cdUp();
+        bundle.cdUp();
+        // after this app quits: mount the dmg, put the new INSID.app in place of this one, open it again
+        const QString script = QDir(dir).filePath(QStringLiteral("insid-update.sh"));
+        QFile sh(script);
+        if (!sh.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            emit insidUpdateFailed(QStringLiteral("Не получилось запустить установку обновления."));
+            return;
+        }
+        sh.write(QStringLiteral(
+            "#!/bin/sh\n"
+            "APP=\"$1\"; DMG=\"$2\"; PID=$3\n"
+            "while kill -0 \"$PID\" 2>/dev/null; do sleep 0.3; done\n"
+            "MNT=$(mktemp -d /tmp/insid-update.XXXXXX)\n"
+            "hdiutil attach -nobrowse -noautoopen -quiet -mountpoint \"$MNT\" \"$DMG\" || { open \"$APP\"; exit 1; }\n"
+            "NEW=$(ls -d \"$MNT\"/*.app | head -n1)\n"
+            "if [ -d \"$NEW\" ]; then\n"
+            "  rm -rf \"$APP.new\" && ditto \"$NEW\" \"$APP.new\" && rm -rf \"$APP\" && mv \"$APP.new\" \"$APP\"\n"
+            "  xattr -dr com.apple.quarantine \"$APP\" 2>/dev/null\n"
+            "fi\n"
+            "hdiutil detach -quiet \"$MNT\"; rm -rf \"$MNT\" \"$DMG\"\n"
+            "open \"$APP\"\n").toUtf8());
+        sh.close();
+        if (!QProcess::startDetached(QStringLiteral("/bin/sh"),
+                                     {script, bundle.path(), dmg, QString::number(QCoreApplication::applicationPid())})) {
+            emit insidUpdateFailed(QStringLiteral("Не получилось запустить установку обновления."));
+            return;
+        }
+        emit insidUpdateProgress(1.0);
+        QTimer::singleShot(300, qApp, &QCoreApplication::quit);
+        return;
+#endif
         // a real installer is several megabytes and starts with "MZ"
         if (data.size() < 1000000 || !data.startsWith("MZ")) {
             emit insidUpdateFailed(QStringLiteral("Обновление скачалось с ошибкой. Попробуй ещё раз."));

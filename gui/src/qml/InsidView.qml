@@ -78,11 +78,28 @@ Item {
     readonly property bool canSelfUpdate: Chiaki.insidCanSelfUpdate()
     property bool updating: false
     property real updateProgress: 0
+    property string newVersion: ""        // the version number of the newer build, e.g. "0.11"
+    property bool autoUpdateFailed: false // the automatic update failed once: then the strip with the button is shown
+    function startUpdate() {
+        if (updating || !canSelfUpdate || newBuild === "")
+            return;
+        updating = true;
+        updateProgress = 0;
+        Chiaki.insidSelfUpdate(newBuildUrl);
+    }
+    // a newer version installs itself as soon as it is known, but only on the start / sign-in page (never in a game)
+    function maybeAutoUpdate() {
+        if (newBuild !== "" && canSelfUpdate && !autoUpdateFailed && visible && (page === "home" || page === "login"))
+            startUpdate();
+    }
+    onPageChanged: maybeAutoUpdate()
+    onVisibleChanged: maybeAutoUpdate()
     Connections {
         target: Chiaki
         function onInsidUpdateProgress(fraction) { view.updateProgress = fraction; }
         function onInsidUpdateFailed(message) {
             view.updating = false;
+            view.autoUpdateFailed = true;
             view.toast(message, true);
         }
     }
@@ -249,7 +266,9 @@ Item {
         api("GET", "/app-version", null, function(d) {
             if (d.build && d.build !== Chiaki.insidBuild) {
                 newBuild = d.build;
+                newVersion = d.version || "";
                 newBuildUrl = d.download_url || (Chiaki.settings.insidServer + "/download");
+                maybeAutoUpdate();
             }
         }, function() { }, true);
     }
@@ -265,7 +284,7 @@ Item {
     }
 
     Timer {
-        interval: 3 * 3600 * 1000
+        interval: 30 * 60 * 1000
         running: true
         repeat: true
         onTriggered: view.checkUpdate()
@@ -358,7 +377,7 @@ Item {
                 return;
             }
             if (!agreeOffer) {
-                toast("Отметь галочку про возраст и оферту.", true);
+                toast("Отметь галочку про оферту.", true);
                 return;
             }
             if (!agreeData) {
@@ -1306,7 +1325,7 @@ Item {
                 }
                 Repeater {
                     model: (view.registerMode && !view.codeStep && !view.resetMode) ? [
-                        { key: "offer", text: "Мне есть 18 лет, я принимаю условия <a href='offer'>публичной оферты</a>" },
+                        { key: "offer", text: "Я принимаю условия <a href='offer'>публичной оферты</a>" },
                         { key: "data", text: "Даю <a href='consent'>согласие на обработку персональных данных</a> и ознакомлен с <a href='privacy'>политикой конфиденциальности</a>" }
                     ] : []
                     delegate: RowLayout {
@@ -2448,6 +2467,7 @@ Item {
     Glass {
         z: 95
         visible: view.newBuild !== "" && !view.newBuildLater && (view.page === "home" || view.page === "login")
+                 && !view.updating && (!view.canSelfUpdate || view.autoUpdateFailed)
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.topMargin: 96
@@ -2483,9 +2503,7 @@ Item {
                 enabled: !view.updating
                 onClicked: {
                     if (view.canSelfUpdate) {
-                        view.updating = true;
-                        view.updateProgress = 0;
-                        Chiaki.insidSelfUpdate(view.newBuildUrl);
+                        view.startUpdate();
                     } else {
                         Qt.openUrlExternally(view.newBuildUrl);
                     }
@@ -2500,13 +2518,75 @@ Item {
         }
     }
 
+    // ---------- the automatic update: a full-screen card while it downloads and installs ----------
+    Rectangle {
+        z: 200
+        anchors.fill: parent
+        visible: view.updating
+        color: Qt.rgba(0.06, 0.03, 0.12, 0.94)
+        MouseArea { anchors.fill: parent; hoverEnabled: true }   // nothing behind can be clicked meanwhile
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 80, 460)
+            spacing: 14
+            Image {
+                Layout.alignment: Qt.AlignHCenter
+                source: "insid/insid-logo3.svg"
+                sourceSize.width: 84
+                sourceSize.height: 84
+            }
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: view.newVersion ? "Обновляем INSID до версии " + view.newVersion : "Обновляем INSID"
+                color: "white"
+                font.family: view.headFont
+                font.pixelSize: 24
+                font.weight: Font.DemiBold
+            }
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: view.updateProgress >= 1 ? "Устанавливаем — INSID сейчас откроется заново."
+                                               : "Это займёт минуту. Аккаунт и брони сохранятся."
+                color: "#d6c9ee"
+                font.pixelSize: 16
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                height: 8
+                radius: 4
+                color: Qt.rgba(1, 1, 1, 0.12)
+                Rectangle {
+                    width: parent.width * Math.max(0.03, Math.min(1, view.updateProgress))
+                    height: parent.height
+                    radius: 4
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: "#ff5c8a" }
+                        GradientStop { position: 1; color: "#ffa24a" }
+                    }
+                    Behavior on width { NumberAnimation { duration: 200 } }
+                }
+            }
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: Math.round(Math.min(1, view.updateProgress) * 100) + "%"
+                color: "#bfaedf"
+                font.pixelSize: 14
+            }
+        }
+    }
+
     // ---------- which version is installed (bottom right, small) ----------
     Text {
         z: 90
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: 10
-        text: "Версия " + (Chiaki.insidBuild ? Chiaki.insidBuild.substring(0, 7) : "без номера")
+        text: "Версия " + (Chiaki.insidVersion || (Chiaki.insidBuild ? Chiaki.insidBuild.substring(0, 7) : "без номера"))
         color: "white"
         opacity: 0.75
         font.pixelSize: 12

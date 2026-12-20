@@ -109,6 +109,7 @@ class QmlBackend : public QObject
     // wakes it and tries again by itself for up to ~50 s; the stream view keeps its splash meanwhile
     Q_PROPERTY(bool insidWaking READ insidWaking NOTIFY insidWakingChanged)
     Q_PROPERTY(QString insidBuild READ insidBuild CONSTANT)
+    Q_PROPERTY(QString insidVersion READ insidVersion CONSTANT)
 
 public:
 
@@ -210,6 +211,10 @@ public:
 #define INSID_BUILD ""
 #endif
     QString insidBuild() const { return QStringLiteral(INSID_BUILD); }
+#ifndef INSID_VERSION
+#define INSID_VERSION ""
+#endif
+    QString insidVersion() const { return QStringLiteral(INSID_VERSION); }
     bool insidWaking() const { return insid_waking; }
     // INSID: connect to the console with the data the server returned for "Play"
     Q_INVOKABLE bool insidConnect(const QVariantMap &play);

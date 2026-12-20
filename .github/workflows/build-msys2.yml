@@ -140,7 +140,7 @@ jobs:
         run: |
           gh release delete latest --yes --cleanup-tag --repo $env:GITHUB_REPOSITORY 2>$null
           $global:LASTEXITCODE = 0
-          gh release create latest INSID-Setup.exe INSID-Windows.zip --repo $env:GITHUB_REPOSITORY --title "INSID для Windows" --notes "Сборка $env:GITHUB_SHA" --target $env:GITHUB_SHA
+          gh release create latest INSID-Setup.exe INSID-Windows.zip --repo $env:GITHUB_REPOSITORY --title "INSID для Windows" --notes "Версия $((Get-Content insid-version.txt -TotalCount 1).Trim()) · сборка $env:GITHUB_SHA" --target $env:GITHUB_SHA
 
       - name: Publish the test version (pre-release "insid-test", players don't get it)
         if: github.event_name == 'push' && github.ref == 'refs/heads/insid-next'

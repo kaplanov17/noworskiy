@@ -102,6 +102,11 @@ target_include_directories(chiaki PRIVATE include)
 # INSID: the commit this build was made from, so the app can tell when a newer one is out
 set(INSID_BUILD "$ENV{GITHUB_SHA}")
 target_compile_definitions(chiaki PRIVATE INSID_BUILD="${INSID_BUILD}")
+# INSID: the version players see (0.1, 0.11, 0.12…) — insid-version.txt, +0.01 with every release
+file(STRINGS "${CMAKE_SOURCE_DIR}/insid-version.txt" INSID_VERSION LIMIT_COUNT 1)
+string(STRIP "${INSID_VERSION}" INSID_VERSION)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/insid-version.txt")
+target_compile_definitions(chiaki PRIVATE INSID_VERSION="${INSID_VERSION}")
 
 add_library(placebo-libav-impl src/libav_impl.c)
 target_link_libraries(placebo-libav-impl PkgConfig::LIBPLACEBO FFMPEG::avcodec FFMPEG::avutil FFMPEG::avformat)
