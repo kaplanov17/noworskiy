@@ -2968,8 +2968,8 @@ void QmlBackend::insidSelfUpdate(const QString &url)
             emit insidUpdateFailed(QStringLiteral("Обновление скачалось с ошибкой. Попробуй ещё раз."));
             return;
         }
-        const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-        const QString dmg = QDir(dir).filePath(QStringLiteral("INSID-update.dmg"));
+        const QString tmpDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+        const QString dmg = QDir(tmpDir).filePath(QStringLiteral("INSID-update.dmg"));
         QFile dmgFile(dmg);
         if (!dmgFile.open(QIODevice::WriteOnly | QIODevice::Truncate) || dmgFile.write(data) != data.size()) {
             emit insidUpdateFailed(QStringLiteral("Не получилось сохранить обновление на диск."));
@@ -2980,7 +2980,7 @@ void QmlBackend::insidSelfUpdate(const QString &url)
         bundle.cdUp();
         bundle.cdUp();
         // after this app quits: mount the dmg, put the new INSID.app in place of this one, open it again
-        const QString script = QDir(dir).filePath(QStringLiteral("insid-update.sh"));
+        const QString script = QDir(tmpDir).filePath(QStringLiteral("insid-update.sh"));
         QFile sh(script);
         if (!sh.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
             emit insidUpdateFailed(QStringLiteral("Не получилось запустить установку обновления."));
