@@ -477,17 +477,12 @@ Item {
         return b && nowTs >= b.start - 120 && nowTs < b.end;
     }
 
-    // The console needs a minute between two games (it goes to sleep and wakes up again):
-    // «Играть» works from a minute after the booking starts, and a minute after the last game ended.
-    readonly property int consoleRestartSeconds: 60
+    // The console restarts between two games (it goes to sleep and wakes up again, ~35 s). The server
+    // ends every game 35 s before its booking ends, so the next player starts right on time; after the
+    // player left or was thrown out, «Играть» waits those 35 s too.
+    readonly property int consoleRestartSeconds: 35
     function startWait(b) {
-        if (!b)
-            return 0;
-        // the player's own previous hour ends right here: the game goes on, no restart in between
-        for (let o of bookings || [])
-            if (o.id !== b.id && o.end <= b.start && o.end >= b.start - 90)
-                return 0;
-        return Math.max(0, Math.ceil(b.start + consoleRestartSeconds - nowTs));
+        return b ? Math.max(0, Math.ceil(b.start - nowTs)) : 0;
     }
     function exitWait() {
         if (!(Chiaki.insidLastExitAt > 0))
@@ -501,9 +496,7 @@ Item {
         if (!canPlay(b) || playWait(b) <= 0)
             return "";
         if (exitWait() >= startWait(b))
-            return "Попробуйте через минуту — приставка перезагружается";
-        if (nowTs >= b.start)
-            return "Подождите минутку — ваша приставка настраивается";
+            return "Подождите немного — приставка перезагружается";
         return "";
     }
     function playLabel(b) {
