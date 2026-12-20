@@ -311,13 +311,13 @@ Item {
                 InsidKeysList {
                     id: keysLeft
                     width: (keysFlick.width - 32) / 2
-                    only: [0]
+                    only: [0, 2]
                     fontSize: 15
                 }
                 InsidKeysList {
                     id: keysRight
                     width: (keysFlick.width - 32) / 2
-                    only: [1, 2, 3]
+                    only: [1, 3]
                     showBanner: false
                     fontSize: 15
                 }

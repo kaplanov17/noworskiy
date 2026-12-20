@@ -24,8 +24,8 @@ Item {
     property bool open: false
     property bool tabClosed: false
     readonly property int panelWidth: Math.max(340, Math.round((separateMode ? windowWidth : width) * 0.2))
-    readonly property int tabWidth: 62
-    readonly property int tabHeight: 58
+    readonly property int tabWidth: 38     // about the size of a mouse cursor (a few px hide behind the edge)
+    readonly property int tabHeight: 30
     readonly property bool tabShown: !tabClosed && !open && !blocked && Chiaki.session !== null
 
     function show() {
@@ -105,48 +105,42 @@ Item {
         stopAnim.restart();
     }
 
-    // a tiny W A S D keycap sign: barely visible over the game, brighter under the cursor
+    // one tiny keycap of the tab (QML can't nest an inline component inside another one)
+    component Cap: Rectangle {
+        property string letter
+        width: 9; height: 9; radius: 2
+        color: Qt.rgba(1, 1, 1, 0.18)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.7)
+        Text {
+            anchors.centerIn: parent
+            text: parent.letter
+            color: "white"
+            font.pixelSize: 6
+            font.weight: Font.Bold
+        }
+    }
+
+    // a tiny W A S D keycap sign, the size of a cursor: barely visible over the game, brighter under the cursor
     component Tab: Rectangle {
         id: tab
         property bool hot: false
-        radius: 10
-        color: Qt.rgba(0.08, 0.06, 0.12, hot ? 0.7 : 0.38)
+        radius: 7
+        color: Qt.rgba(0.08, 0.06, 0.12, hot ? 0.75 : 0.42)
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, hot ? 0.4 : 0.16)
-        opacity: hot ? 1.0 : 0.6
+        border.color: Qt.rgba(1, 1, 1, hot ? 0.45 : 0.2)
+        opacity: hot ? 1.0 : 0.7
         Behavior on opacity { NumberAnimation { duration: 150 } }
-        component Cap: Rectangle {
-            property string letter
-            width: 15; height: 15; radius: 4
-            color: Qt.rgba(1, 1, 1, 0.14)
-            border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.55)
-            Text {
-                anchors.centerIn: parent
-                text: parent.letter
-                color: "white"
-                font.pixelSize: 9
-                font.weight: Font.Bold
-            }
-        }
         Column {
             anchors.centerIn: parent
-            anchors.horizontalCenterOffset: -2      // a bit of the tab hides behind the screen edge
-            spacing: 2
+            anchors.horizontalCenterOffset: -3      // a bit of the tab hides behind the screen edge
+            spacing: 1
             Cap { letter: "W"; anchors.horizontalCenter: parent.horizontalCenter }
             Row {
-                spacing: 2
+                spacing: 1
                 Cap { letter: "A" }
                 Cap { letter: "S" }
                 Cap { letter: "D" }
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                topPadding: 2
-                text: "F1"
-                color: Qt.rgba(1, 1, 1, 0.75)
-                font.pixelSize: 9
-                font.weight: Font.DemiBold
             }
         }
     }
