@@ -23,9 +23,9 @@ Item {
 
     property bool open: false
     property bool tabClosed: false
-    readonly property int panelWidth: Math.max(300, Math.round((separateMode ? windowWidth : width) * 0.15))
-    readonly property int tabWidth: 22
-    readonly property int tabHeight: 96
+    readonly property int panelWidth: Math.max(340, Math.round((separateMode ? windowWidth : width) * 0.2))
+    readonly property int tabWidth: 62
+    readonly property int tabHeight: 58
     readonly property bool tabShown: !tabClosed && !open && !blocked && Chiaki.session !== null
 
     function show() {
@@ -105,26 +105,49 @@ Item {
         stopAnim.restart();
     }
 
+    // a tiny W A S D keycap sign: barely visible over the game, brighter under the cursor
     component Tab: Rectangle {
+        id: tab
+        property bool hot: false
         radius: 10
-        color: Qt.rgba(0.45, 0.45, 0.5, 0.28)
+        color: Qt.rgba(0.08, 0.06, 0.12, hot ? 0.7 : 0.38)
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.16)
-        Text {
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: -10
-            text: "‹"
-            color: Qt.rgba(1, 1, 1, 0.6)
-            font.pixelSize: 26
+        border.color: Qt.rgba(1, 1, 1, hot ? 0.4 : 0.16)
+        opacity: hot ? 1.0 : 0.6
+        Behavior on opacity { NumberAnimation { duration: 150 } }
+        component Cap: Rectangle {
+            property string letter
+            width: 15; height: 15; radius: 4
+            color: Qt.rgba(1, 1, 1, 0.14)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.55)
+            Text {
+                anchors.centerIn: parent
+                text: parent.letter
+                color: "white"
+                font.pixelSize: 9
+                font.weight: Font.Bold
+            }
         }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 10
-            text: "F1"
-            color: Qt.rgba(1, 1, 1, 0.5)
-            font.pixelSize: 10
-            font.weight: Font.DemiBold
+        Column {
+            anchors.centerIn: parent
+            anchors.horizontalCenterOffset: -2      // a bit of the tab hides behind the screen edge
+            spacing: 2
+            Cap { letter: "W"; anchors.horizontalCenter: parent.horizontalCenter }
+            Row {
+                spacing: 2
+                Cap { letter: "A" }
+                Cap { letter: "S" }
+                Cap { letter: "D" }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                topPadding: 2
+                text: "F1"
+                color: Qt.rgba(1, 1, 1, 0.75)
+                font.pixelSize: 9
+                font.weight: Font.DemiBold
+            }
         }
     }
 
@@ -224,7 +247,9 @@ Item {
         visible: !kp.separateMode && kp.tabShown
         width: kp.tabWidth
         height: kp.tabHeight
-        x: parent.width - width + 6     // a bit of it hides behind the edge
+        x: parent.width - width + 8     // a bit of it hides behind the edge
+        hot: kpTabHover.hovered
+        HoverHandler { id: kpTabHover }
         y: Math.round((parent.height - height) / 2)
         onXChanged: kp.reportTab()
         onYChanged: kp.reportTab()
@@ -241,16 +266,17 @@ Item {
     // ---------- separate windows (OpenGL renderer) ----------
     Window {
         visible: kp.separateMode && kp.tabShown && kp.windowWidth > 0
-        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
         color: "transparent"
         transientParent: kp.hostWindow
-        x: kp.windowX + kp.windowWidth - kp.tabWidth
+        x: kp.windowX + kp.windowWidth - kp.tabWidth + 8
         y: kp.windowY + Math.round((kp.windowHeight - kp.tabHeight) / 2)
         width: kp.tabWidth
         height: kp.tabHeight
         Tab {
             anchors.fill: parent
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            hot: winTabHover.hovered
+            HoverHandler { id: winTabHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: kp.show() }
         }
     }

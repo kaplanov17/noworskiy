@@ -4,8 +4,15 @@ import QtQuick
 Column {
     id: list
     property real fontSize: 15
-    property var only: null            // e.g. [0] or [1, 2]: show just these sections
+    property var only: null            // e.g. [0] or [1, 2, 3]: show just these sections
+    property bool showBanner: true     // the line about the key 1 for vehicles at the top
     spacing: 5
+
+    // colored PlayStation symbols, the way the game shows them in its hints
+    readonly property string cross: "<font color='#7fb0ff'>✕</font>"
+    readonly property string circle: "<font color='#ff6f6f'>○</font>"
+    readonly property string square: "<font color='#ff86d6'>□</font>"
+    readonly property string triangle: "<font color='#52d69a'>△</font>"
 
     readonly property bool mac: Qt.platform.os === "osx" || Qt.platform.os === "macos"
     readonly property var sections: [
@@ -29,12 +36,29 @@ Column {
             ["Enter / Backspace", "OK / назад в меню"],
             ["Esc", "Пауза"]
         ] },
-        { title: "За рулём (включить / выключить — клавиша 1)", rows: [
+        { title: "В транспорте (включить / выключить — клавиша 1)", rows: [
             ["W / S", "Газ / тормоз и назад"],
             ["A / D", "Руль"],
             ["Пробел", "Ручной тормоз"],
             ["Левая / правая кнопка мыши", "Стрелять / достать оружие"],
             ["E", "Гудок"]
+        ] },
+        { title: "Игра просит кнопку джойстика — жми:", rows: [
+            [list.cross + " Крестик", "Пробел (в меню — Enter)"],
+            [list.circle + " Круг", "C (в меню — Backspace)"],
+            [list.square + " Квадрат", "E или R"],
+            [list.triangle + " Треугольник", "F"],
+            ["L1", list.mac ? "Caps Lock или Tab (в транспорте — правая кнопка мыши)" : "Caps Lock (в транспорте — правая кнопка мыши)"],
+            ["R1", "Q (в транспорте — левая кнопка мыши)"],
+            ["L2", "Правая кнопка мыши (в транспорте — S)"],
+            ["R2", "Левая кнопка мыши (в транспорте — W)"],
+            ["L3 — нажать левый стик", "Shift (в транспорте — E)"],
+            ["R3 — нажать правый стик", "X или средняя кнопка мыши"],
+            ["Левый стик", "W A S D"],
+            ["Правый стик", "Мышь"],
+            ["Крестовина ↑ ↓ ← →", "Стрелки"],
+            ["Options", "Esc"],
+            ["Сенсорная панель", "V или M"]
         ] },
         { title: "INSID", rows: [
             ["Esc — держать 3 с", "Меню: выйти из игры"],
@@ -43,6 +67,27 @@ Column {
             [list.mac ? "Ctrl + ⌘ + F" : "F11", "Во весь экран"]
         ] }
     ]
+
+    Rectangle {
+        visible: list.showBanner
+        width: list.width
+        height: bannerText.implicitHeight + 16
+        radius: 8
+        color: Qt.rgba(1, 0.69, 0.36, 0.16)
+        border.width: 1
+        border.color: Qt.rgba(1, 0.69, 0.36, 0.45)
+        Text {
+            id: bannerText
+            anchors.fill: parent
+            anchors.margins: 8
+            verticalAlignment: Text.AlignVCenter
+            wrapMode: Text.WordWrap
+            text: "Машины, самолёты, катера и вертолёты заводятся на клавишу <b>1</b>. Вышел из транспорта — снова <b>1</b>."
+            color: "white"
+            font.pixelSize: list.fontSize
+        }
+    }
+    Item { width: 1; height: list.showBanner ? 4 : 0 }
 
     Repeater {
         model: list.only ? list.sections.filter((x, i) => list.only.indexOf(i) >= 0) : list.sections
