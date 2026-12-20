@@ -207,6 +207,9 @@ signals:
     void insidMenuRequested();
     // F1, or a click on the tab at the right edge while the cursor is free: the key layout panel
     void insidKeysToggleRequested();
+    // Tab (on the Mac the key left of 1) held: the controller buttons card; F2: the strip in the corner on / off
+    void insidHintsHold(bool held);
+    void insidHintsStripToggle();
 
 private:
     friend class BufferedPlaybackPacerThread;

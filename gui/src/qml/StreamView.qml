@@ -1453,6 +1453,18 @@ Item {
     }
 
     // INSID: hold Esc for 3 seconds — menu with "free the cursor" and "end the game"
+    InsidHints {
+        anchors.fill: parent
+        z: 1440
+        separateMode: view.useSeparateMenuWindow
+        hostWindow: view.hostWindow
+        windowX: view.separateStatsX
+        windowY: view.separateStatsY
+        windowWidth: view.separateStatsWidth
+        windowHeight: view.separateStatsHeight
+        blocked: view.insidClosing || view.sessionLoading || view.insidLaunching || Chiaki.insidWaking
+                 || gameMenu.open || keysPanel.open || Chiaki.insidBookingId <= 0
+    }
     InsidKeysPanel {
         id: keysPanel
         anchors.fill: parent

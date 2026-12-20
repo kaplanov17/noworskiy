@@ -7783,6 +7783,25 @@ bool QmlMainWindow::insidHandleKey(QKeyEvent *event)
         return true;
     }
 
+    // hints over the game: hold the key for the card, F2 for the strip. The game never gets these keys,
+    // every other key keeps working while the card is shown.
+#ifdef Q_OS_MACOS
+    const bool hintsKey = event->key() == Qt::Key_QuoteLeft || event->key() == 0x0401 || event->key() == 0x0451
+                          || event->key() == Qt::Key_section;
+#else
+    const bool hintsKey = event->key() == Qt::Key_Tab;
+#endif
+    if (hintsKey) {
+        if (!event->isAutoRepeat())
+            emit insidHintsHold(press);
+        return true;
+    }
+    if (event->key() == Qt::Key_F2) {
+        if (press && !event->isAutoRepeat())
+            emit insidHintsStripToggle();
+        return true;
+    }
+
     if (event->key() != Qt::Key_Escape)
         return false;
     if (event->isAutoRepeat())
