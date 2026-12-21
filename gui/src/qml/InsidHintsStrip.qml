@@ -36,7 +36,22 @@ Rectangle {
                 spacing: Math.round(6 * strip.s)
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Транспорт — цифра"
+                    text: "Сели в транспорт —"
+                    color: "white"
+                    font.pixelSize: 13 * strip.s
+                    font.weight: Font.DemiBold
+                }
+                InsidKeycap {
+                    anchors.verticalCenter: parent.verticalCenter
+                    label: "1"
+                    s: strip.s * 0.85
+                    fontSize: 15 * strip.s
+                    color: Qt.rgba(1, 1, 1, 0.25)
+                    border.color: Qt.rgba(1, 1, 1, 0.8)
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: ".  Вышли —"
                     color: "white"
                     font.pixelSize: 13 * strip.s
                     font.weight: Font.DemiBold
