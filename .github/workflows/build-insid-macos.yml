@@ -23,7 +23,7 @@ jobs:
     name: INSID.app (arm64)
     # The app bundles Homebrew's libraries, which work on the macOS they were built for and newer:
     # macos-15 is the oldest Apple Silicon image GitHub still has, so the app needs macOS 15+.
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
         with:
