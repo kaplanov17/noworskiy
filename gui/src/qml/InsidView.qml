@@ -89,6 +89,9 @@ Item {
     }
     // a newer version installs itself as soon as it is known, but only on the start / sign-in page (never in a game)
     function maybeAutoUpdate() {
+        // a test build for the owner is never replaced by itself
+        if (Chiaki.insidVersion.indexOf("test") >= 0)
+            return;
         if (newBuild !== "" && canSelfUpdate && !autoUpdateFailed && visible && (page === "home" || page === "login"))
             startUpdate();
     }

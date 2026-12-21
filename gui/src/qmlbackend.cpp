@@ -42,6 +42,7 @@
 #include <QFile>
 #include <QDir>
 #include <QFileInfo>
+#include <cstdlib>
 
 extern "C" {
 #include <chiaki/time.h>
@@ -3006,7 +3007,8 @@ void QmlBackend::insidSelfUpdate(const QString &url)
             return;
         }
         emit insidUpdateProgress(1.0);
-        QTimer::singleShot(300, qApp, &QCoreApplication::quit);
+        settings->Sync();
+        QTimer::singleShot(200, []() { std::_Exit(0); });
         return;
 #endif
         // a real installer is several megabytes and starts with "MZ"
@@ -3029,7 +3031,10 @@ void QmlBackend::insidSelfUpdate(const QString &url)
             return;
         }
         emit insidUpdateProgress(1.0);
-        QTimer::singleShot(300, qApp, &QCoreApplication::quit);
+        // leave at once, without the normal shutdown: it could hang ("не отвечает"), and then the installer
+        // waits for this app forever and INSID can't be started again until the computer restarts
+        settings->Sync();
+        QTimer::singleShot(200, []() { std::_Exit(0); });
     });
 #else
     Q_UNUSED(url);

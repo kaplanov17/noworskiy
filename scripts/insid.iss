@@ -33,7 +33,9 @@ OutputDir=..
 SetupIconFile=..\gui\insid.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
-CloseApplications=yes
+; an update closes a running INSID itself instead of waiting for it
+CloseApplications=force
+RestartApplications=no
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
