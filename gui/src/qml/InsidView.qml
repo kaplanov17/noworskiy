@@ -230,7 +230,7 @@ Item {
             return "Хорошо — задержка почти не заметна.";
         if (ms <= 140)
             return "Нормально — в стрельбе может немного ощущаться.";
-        return "Высоковато — подключись по кабелю или поближе к роутеру.";
+        return "Высоковато — подключись по кабелю или поближе к роутеру и выключи YouTube, торренты и загрузки.";
     }
 
     // Six tiny requests to the server in Astana (next to the consoles); the first one also opens
