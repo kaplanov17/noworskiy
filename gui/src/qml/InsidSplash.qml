@@ -10,6 +10,7 @@ Item {
     property bool busy: true
     property string tips: ""           // small lines under the text, e.g. advice while the game starts
     property string highlight: ""      // one line that must not be missed, in a bright box above the tips
+    property bool vehicleHint: false   // the bright box shows "press the digit 1" with a drawn keycap
     Rectangle { anchors.fill: parent; color: "#1a0f2e" }
     Image {
         anchors.fill: parent
@@ -88,20 +89,31 @@ Item {
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
         }
-        Item { width: 1; height: 30; visible: splash.tips !== "" || splash.highlight !== "" }
+        Item { width: 1; height: 30; visible: splash.tips !== "" || splash.highlight !== "" || splash.vehicleHint }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            visible: splash.highlight !== ""
-            width: Math.min(splash.width - 80, hlText.implicitWidth + 44)
-            height: hlText.implicitHeight + 26
+            visible: splash.highlight !== "" || splash.vehicleHint
+            width: splash.vehicleHint ? Math.min(splash.width - 80, 900) : Math.min(splash.width - 80, hlText.implicitWidth + 44)
+            height: (splash.vehicleHint ? splashLine.height : hlText.implicitHeight) + 26
             radius: 16
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: "#ff5c8a" }
                 GradientStop { position: 1; color: "#ffa24a" }
             }
+            InsidVehicleKeyLine {
+                id: splashLine
+                visible: splash.vehicleHint
+                x: 22
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 44
+                fontSize: 19
+                s: 1.1
+                textColor: "white"
+            }
             Text {
                 id: hlText
+                visible: !splash.vehicleHint
                 anchors.centerIn: parent
                 width: Math.min(implicitWidth, splash.width - 124)
                 text: splash.highlight
@@ -113,7 +125,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
             }
         }
-        Item { width: 1; height: 14; visible: splash.tips !== "" && splash.highlight !== "" }
+        Item { width: 1; height: 14; visible: splash.tips !== "" && (splash.highlight !== "" || splash.vehicleHint) }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: splash.tips !== ""

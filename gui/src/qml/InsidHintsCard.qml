@@ -40,7 +40,7 @@ Rectangle {
         }
         Rectangle {
             width: parent.width
-            height: banner.implicitHeight + 16
+            height: cardLine.height + 16
             radius: 10
             gradient: Gradient {
                 orientation: Gradient.Horizontal
@@ -49,16 +49,12 @@ Rectangle {
             }
             border.width: 1
             border.color: Qt.rgba(1, 0.69, 0.36, 0.55)
-            Text {
-                id: banner
+            InsidVehicleKeyLine {
+                id: cardLine
                 x: 12
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 24
-                wrapMode: Text.WordWrap
-                color: "white"
-                font.pixelSize: 15
-                textFormat: Text.StyledText
-                text: "Транспорт: при посадке нажмите <b>1</b>, при выходе — снова <b>1</b>"
+                fontSize: 15
             }
         }
         Row {

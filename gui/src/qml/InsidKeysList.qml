@@ -35,7 +35,7 @@ Column {
             { pad: "Крестовина", keys: ["Стрелки"], act: "Телефон" },
             { pad: "Options", keys: ["Esc"], act: "Пауза" }
         ] },
-        { title: "В транспорте", sub: "Сели — нажмите 1. Вышли — снова 1", rows: [
+        { title: "В транспорте", sub: "Сели — нажмите цифру 1 (над Q). Вышли — снова 1", rows: [
             { pad: "R2", keys: ["W"], act: "Газ" },
             { pad: "L2", keys: ["S"], act: "Тормоз, задний ход" },
             { pad: "Левый стик", keys: ["A", "D"], act: "Руль" },
@@ -64,7 +64,7 @@ Column {
     Rectangle {
         visible: list.showBanner
         width: list.width
-        height: bannerText.implicitHeight + 22 * list.s
+        height: vehicleLine.height + 20 * list.s
         radius: 12 * list.s
         gradient: Gradient {
             orientation: Gradient.Horizontal
@@ -73,19 +73,13 @@ Column {
         }
         border.width: 1
         border.color: Qt.rgba(1, 0.69, 0.36, 0.55)
-        Text {
-            id: bannerText
-            anchors.left: parent.left
-            anchors.right: parent.right
+        InsidVehicleKeyLine {
+            id: vehicleLine
+            x: 14 * list.s
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 14 * list.s
-            anchors.rightMargin: 14 * list.s
-            wrapMode: Text.WordWrap
-            textFormat: Text.StyledText
-            text: "Транспорт: при посадке нажмите <b>1</b>, при выходе — снова <b>1</b>."
-            color: "white"
-            font.pixelSize: list.fontSize
-            lineHeight: 1.2
+            width: parent.width - 28 * list.s
+            fontSize: list.fontSize
+            s: list.s
         }
     }
 

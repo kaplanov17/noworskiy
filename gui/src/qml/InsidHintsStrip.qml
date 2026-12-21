@@ -19,25 +19,36 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 14 * strip.s
-        // the thing nobody guesses: a vehicle starts only on 1
+        // the thing nobody guesses: a vehicle is driven only after the digit 1
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
-            height: 26 * strip.s
-            width: oneText.implicitWidth + 18 * strip.s
-            radius: 7 * strip.s
+            height: Math.round(30 * strip.s)
+            width: stripRow.width + Math.round(16 * strip.s)
+            radius: Math.round(8 * strip.s)
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: "#ff5c8a" }
                 GradientStop { position: 1; color: "#ffa24a" }
             }
-            Text {
-                id: oneText
+            Row {
+                id: stripRow
                 anchors.centerIn: parent
-                text: "Транспорт — <b>1</b> при посадке и выходе"
-                textFormat: Text.StyledText
-                color: "white"
-                font.pixelSize: 14 * strip.s
-                font.weight: Font.DemiBold
+                spacing: Math.round(6 * strip.s)
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Транспорт — цифра"
+                    color: "white"
+                    font.pixelSize: 13 * strip.s
+                    font.weight: Font.DemiBold
+                }
+                InsidKeycap {
+                    anchors.verticalCenter: parent.verticalCenter
+                    label: "1"
+                    s: strip.s * 0.85
+                    fontSize: 15 * strip.s
+                    color: Qt.rgba(1, 1, 1, 0.25)
+                    border.color: Qt.rgba(1, 1, 1, 0.8)
+                }
             }
         }
         Repeater {
