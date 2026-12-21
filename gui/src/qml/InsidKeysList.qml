@@ -13,57 +13,50 @@ Column {
     readonly property bool mac: Qt.platform.os === "osx" || Qt.platform.os === "macos"
     readonly property real s: fontSize / 15
 
-    // pad: the controller button the game shows; keys: keycaps; act: what it does; note: a quieter second line
+    // one table per situation, three columns: controller button | keyboard key | what it does
+    readonly property var padColors: ({ "✕": "#7fb0ff", "○": "#ff6f6f", "□": "#ff86d6", "△": "#52d69a" })
     readonly property var sections: [
-        { title: "Кнопки джойстика", sub: "Игра показывает кнопку джойстика — нажми эту клавишу", rows: [
-            { pad: "✕", color: "#7fb0ff", act: "Крестик", keys: ["Пробел"], note: "в меню — Enter" },
-            { pad: "○", color: "#ff6f6f", act: "Круг", keys: ["C"], note: "в меню — Backspace" },
-            { pad: "□", color: "#ff86d6", act: "Квадрат", keys: ["E", "R"], note: "" },
-            { pad: "△", color: "#52d69a", act: "Треугольник", keys: ["F"], note: "" },
-            { pad: "L1", act: "", keys: list.mac ? ["Caps", "Tab"] : ["Caps Lock"], note: "в транспорте — ПКМ" },
-            { pad: "R1", act: "", keys: ["Q"], note: "в транспорте — ЛКМ" },
-            { pad: "L2", act: "", keys: ["ПКМ"], note: "в транспорте — S" },
-            { pad: "R2", act: "", keys: ["ЛКМ"], note: "в транспорте — W" },
-            { pad: "L3", act: "нажать левый стик", keys: ["Shift"], note: "в транспорте — E" },
-            { pad: "R3", act: "нажать правый стик", keys: ["X", "СКМ"], note: "" },
-            { pad: "↑↓←→", act: "крестовина", keys: ["Стрелки"], note: "" },
-            { pad: "Options", act: "", keys: ["Esc"], note: "" },
-            { pad: "Панель", act: "сенсорная панель", keys: ["V", "M"], note: "" }
+        { title: "Пешком", rows: [
+            { pad: "Левый стик", keys: ["W", "A", "S", "D"], act: "Ходьба" },
+            { pad: "Правый стик", keys: ["Мышь"], act: "Камера" },
+            { pad: "R2", keys: ["ЛКМ"], act: "Стрелять" },
+            { pad: "L2", keys: ["ПКМ"], act: "Прицелиться" },
+            { pad: "L3", keys: ["Shift"], act: "Бег, ещё раз — спринт" },
+            { pad: "✕", keys: ["Пробел"], act: "Прыжок" },
+            { pad: "□", keys: ["E"], act: "Удар, разговор" },
+            { pad: "□", keys: ["R"], act: "Перезарядка" },
+            { pad: "△", keys: ["F"], act: "Сесть в транспорт" },
+            { pad: "R1", keys: ["Q"], act: "Укрытие" },
+            { pad: "L1", keys: list.mac ? ["Caps", "Tab"] : ["Caps Lock"], act: "Колесо оружия" },
+            { pad: "○", keys: ["C"], act: "Присесть" },
+            { pad: "R3", keys: ["X", "СКМ"], act: "Оглянуться" },
+            { pad: "Панель", keys: ["V"], act: "Вид камеры" },
+            { pad: "Панель", keys: ["M"], act: "Меню взаимодействия" },
+            { pad: "Крестовина", keys: ["Стрелки"], act: "Телефон" },
+            { pad: "Options", keys: ["Esc"], act: "Пауза" }
         ] },
-        { title: "Пешком", sub: "ЛКМ, ПКМ, СКМ — левая, правая и средняя кнопки мыши", rows: [
-            { act: "Ходьба", keys: ["W", "A", "S", "D"], note: "" },
-            { act: "Камера", keys: ["Мышь"], note: "" },
-            { act: "Стрелять", keys: ["ЛКМ"], note: "" },
-            { act: "Прицелиться", keys: ["ПКМ"], note: "" },
-            { act: "Бег", keys: ["Shift"], note: "ещё раз — спринт" },
-            { act: "Прыжок", keys: ["Пробел"], note: "" },
-            { act: "Удар", keys: ["E"], note: "" },
-            { act: "Перезарядка", keys: ["R"], note: "" },
-            { act: "Сесть в транспорт / выйти", keys: ["F"], note: "" },
-            { act: "Укрытие", keys: ["Q"], note: "" },
-            { act: "Колесо оружия", keys: list.mac ? ["Caps", "Tab"] : ["Caps Lock"], note: "" },
-            { act: "Присесть", keys: ["C"], note: "" },
-            { act: "Оглянуться", keys: ["X", "СКМ"], note: "" },
-            { act: "Вид камеры", keys: ["V"], note: "" },
-            { act: "Меню взаимодействия", keys: ["M"], note: "" },
-            { act: "Телефон", keys: ["Стрелки"], note: "" },
-            { act: "OK / назад в меню", keys: ["Enter", "Backspace"], note: "" },
-            { act: "Пауза", keys: ["Esc"], note: "" }
+        { title: "В транспорте", sub: "Сели — нажмите 1. Вышли — снова 1", rows: [
+            { pad: "R2", keys: ["W"], act: "Газ" },
+            { pad: "L2", keys: ["S"], act: "Тормоз, задний ход" },
+            { pad: "Левый стик", keys: ["A", "D"], act: "Руль" },
+            { pad: "✕", keys: ["Пробел"], act: "Ручной тормоз, дрифт" },
+            { pad: "R1", keys: ["ЛКМ"], act: "Стрелять" },
+            { pad: "L1", keys: ["ПКМ"], act: "Достать оружие" },
+            { pad: "L3", keys: ["E"], act: "Гудок" },
+            { pad: "△", keys: ["F"], act: "Выйти из транспорта" }
         ] },
-        { title: "В транспорте", sub: "Сел — нажми 1. Вышел — снова 1", rows: [
-            { act: "Газ / тормоз и назад", keys: ["W", "S"], note: "" },
-            { act: "Руль", keys: ["A", "D"], note: "" },
-            { act: "Ручной тормоз, дрифт", keys: ["Пробел"], note: "" },
-            { act: "Стрелять / достать оружие", keys: ["ЛКМ", "ПКМ"], note: "" },
-            { act: "Гудок", keys: ["E"], note: "" }
+        { title: "В меню игры", rows: [
+            { pad: "✕", keys: ["Enter"], act: "Выбрать, OK" },
+            { pad: "○", keys: ["Backspace"], act: "Назад" },
+            { pad: "Крестовина", keys: ["Стрелки"], act: "Листать пункты" }
         ] },
-        { title: "INSID", sub: "", rows: [
-            { act: "Меню и выход из игры", keys: ["Esc"], note: "держать 1,5 секунды" },
-            { act: "Освободить курсор", keys: list.mac ? ["Ctrl", "Option"] : ["Ctrl", "Alt"], note: "" },
-            { act: "Эта подсказка", keys: ["F1"], note: "" },
-            { act: "Кнопки джойстика поверх игры", keys: [list.mac ? "`" : "Tab"], note: list.mac ? "держать; клавиша слева от 1" : "держать" },
-            { act: "Строка подсказок в углу", keys: ["F2"], note: "скрыть / показать" },
-            { act: "Во весь экран", keys: list.mac ? ["Ctrl", "⌘", "F"] : ["F11"], note: "" }
+        { title: "INSID", rows: [
+            { pad: "", keys: ["Esc"], act: "Меню и выход — держать 1,5 с" },
+            { pad: "", keys: list.mac ? ["Ctrl", "Option"] : ["Ctrl", "Alt"], act: "Освободить курсор" },
+            { pad: "", keys: ["F1"], act: "Эта подсказка" },
+            { pad: "", keys: [list.mac ? "`" : "Tab"], act: "Подсказка поверх игры — держать" },
+            { pad: "", keys: ["F2"], act: "Строка подсказок: скрыть / показать" },
+            { pad: "", keys: list.mac ? ["Ctrl", "⌘", "F"] : ["F11"], act: "Во весь экран" }
         ] }
     ]
 
@@ -103,6 +96,7 @@ Column {
             section: modelData
             s: list.s
             fontSize: list.fontSize
+            padColors: list.padColors
         }
     }
 }
