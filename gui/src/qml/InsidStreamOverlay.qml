@@ -164,14 +164,15 @@ Item {
             height: 40
             width: timerText.implicitWidth + 32
             radius: 20
-            color: content.warn ? Qt.rgba(1.0, 0.24, 0.5, 0.85) : Qt.rgba(0.06, 0.02, 0.12, 0.62)
+            // quiet while there is plenty of time; bright again in the last minutes
+            color: content.warn ? Qt.rgba(1.0, 0.24, 0.5, 0.85) : Qt.rgba(0.06, 0.02, 0.12, 0.28)
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.18)
+            border.color: Qt.rgba(1, 1, 1, content.warn ? 0.18 : 0.08)
             Text {
                 id: timerText
                 anchors.centerIn: parent
                 text: "Осталось " + content.clock(content.remaining)
-                color: "white"
+                color: content.warn ? "white" : Qt.rgba(1, 1, 1, 0.6)
                 font.pixelSize: 17
                 font.weight: Font.DemiBold
             }

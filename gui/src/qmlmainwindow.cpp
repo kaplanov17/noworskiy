@@ -7750,7 +7750,7 @@ void QmlMainWindow::insidEscReset()
     }
 }
 
-static constexpr qint64 INSID_ESC_HOLD_MS = 3000;   // hold Esc this long to open the menu
+static constexpr qint64 INSID_ESC_HOLD_MS = 1500;   // hold Esc this long to open the menu
 static constexpr qint64 INSID_ESC_TAP_MS = 450;     // shorter than this is an ordinary Esc for the game
 
 // Keys that belong to INSID itself while a game is on the screen.

@@ -33,7 +33,7 @@ Rectangle {
             Text {
                 id: oneText
                 anchors.centerIn: parent
-                text: "Сел в транспорт — жми <b>1</b>"
+                text: "Транспорт — <b>1</b> при посадке и выходе"
                 textFormat: Text.StyledText
                 color: "white"
                 font.pixelSize: 14 * strip.s

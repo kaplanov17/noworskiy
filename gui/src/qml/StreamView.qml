@@ -164,10 +164,10 @@ Item {
                       : loadingView.waking ? "Она спала или ещё заканчивает прошлую игру. Обычно это меньше минуты."
                       : loadingView.launching ? view.insidLaunchSubtitle : "Приятной игры!"
             highlight: sessionError || Chiaki.insidBookingId <= 0 ? ""
-                       : "Сел в машину, мотоцикл, самолёт, катер или вертолёт — нажми <b>1</b>, чтобы завести"
+                       : "Транспорт: при посадке нажмите <b>1</b>, при выходе — снова <b>1</b>"
             tips: sessionError || Chiaki.insidBookingId <= 0 ? ""
                   : "Рекомендуем играть по кабелю — так картинка лучше. По Wi‑Fi — лучше в сети 5 ГГц.\n"
-                    + "Меню и выход из игры — зажми Esc на 3 секунды. Все клавиши — F1."
+                    + "Меню и выход из игры — зажми Esc на 1,5 секунды. Все клавиши — F1."
         }
 
         // chiaki fills these in on errors; they are shown through the splash above

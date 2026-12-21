@@ -1,5 +1,5 @@
 // INSID: in-game menu.
-// - Holding Esc shows a bar at the top that fills in 3 seconds (Chiaki.window.insidEscProgress);
+// - Holding Esc shows a bar at the top that fills in 1.5 seconds (Chiaki.window.insidEscProgress);
 // - when it is full, a menu slides down from the top: free the cursor, back to the game, end the game.
 // A short Esc press is not handled here: it goes to the game as "pause".
 // With the OpenGL renderer QML can't be drawn over the video, so the same content is shown

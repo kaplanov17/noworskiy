@@ -62,7 +62,7 @@ Item {
         { k: "F", a: "сесть в машину" }, { k: "Q", a: "укрытие" }, { k: mac ? "Tab" : "Caps Lock", a: "выбор оружия" },
         { k: "X", a: "посмотреть назад" }, { k: "V", a: "камера" }, { k: "M", a: "меню действий (удерживать)" },
         { k: "↑", a: "телефон" }, { k: "Esc", a: "пауза и карта" },
-        { k: "Esc (держать 3 с)", a: "меню: выйти из игры" }, { k: mac ? "Ctrl + Option" : "Ctrl + Alt", a: "освободить курсор" }
+        { k: "Esc (держать 1,5 с)", a: "меню: выйти из игры" }, { k: mac ? "Ctrl + Option" : "Ctrl + Alt", a: "освободить курсор" }
     ]
     readonly property var keysCar: [
         { k: "1", a: "переключить: пешком / за рулём" }, { k: "W", a: "газ" }, { k: "S", a: "тормоз, задний ход" },
@@ -108,12 +108,23 @@ Item {
     property real waitingSince: 0
 
     readonly property bool wide: width >= 980
-    readonly property string headFont: Qt.fontFamilies().indexOf("Bahnschrift") >= 0 ? "Bahnschrift"
-                                       : (Qt.fontFamilies().indexOf("Segoe UI") >= 0 ? "Segoe UI" : "")
-    readonly property string bodyFont: Qt.fontFamilies().indexOf("Segoe UI") >= 0 ? "Segoe UI" : ""
+    // an empty family made the Mac pick a fallback font with very wide spaces (text looked stretched):
+    // always name a real font — on the Mac "Helvetica Neue", which every Mac has
+    function firstFont(names) {
+        let all = Qt.fontFamilies();
+        for (let n of names)
+            if (all.indexOf(n) >= 0)
+                return n;
+        return Qt.application.font.family;
+    }
+    readonly property string headFont: firstFont(["Bahnschrift", "Segoe UI", "Helvetica Neue", "Arial"])
+    readonly property string bodyFont: firstFont(["Segoe UI", "Helvetica Neue", "Arial"])
 
     Component.onCompleted: {
         emailField.input.text = Chiaki.settings.insidEmail;
+        // a new player (no e-mail remembered on this computer) starts on "create an account"; "sign in" is the link below
+        if (!Chiaki.settings.insidEmail && page === "login")
+            registerMode = true;
         // back from a game: show "time is over" if the booking ran out
         if (Chiaki.insidEndReason === "time")
             timeOverVisible = true;

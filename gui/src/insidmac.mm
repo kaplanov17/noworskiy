@@ -42,6 +42,9 @@ void *InsidMacMouseStart(InsidMacMouseCallback cb, void *user, double x, double 
 	mouse->user = user;
 
 	ParkCursor(x, y);
+	// the window's blank cursor is not always applied while the cursor is frozen in place,
+	// so hide it for the whole app until the mouse is let go (hide / unhide are counted pairs)
+	[NSCursor hide];
 
 	const NSEventMask mask = NSEventMaskMouseMoved
 		| NSEventMaskLeftMouseDragged
@@ -56,6 +59,7 @@ void *InsidMacMouseStart(InsidMacMouseCallback cb, void *user, double x, double 
 	}];
 	if(!monitor)
 	{
+		[NSCursor unhide];
 		CGAssociateMouseAndMouseCursorPosition(true);
 		delete mouse;
 		return nullptr;
@@ -82,6 +86,7 @@ void InsidMacMouseStop(void *handle)
 		INSID_RELEASE(mouse->monitor);
 	}
 	CGAssociateMouseAndMouseCursorPosition(true);
+	[NSCursor unhide];
 	delete mouse;
 }
 

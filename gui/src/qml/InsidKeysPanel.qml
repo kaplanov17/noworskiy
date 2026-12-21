@@ -23,7 +23,7 @@ Item {
 
     property bool open: false
     property bool tabClosed: false
-    readonly property int panelWidth: Math.max(340, Math.round((separateMode ? windowWidth : width) * 0.2))
+    readonly property int panelWidth: Math.max(400, Math.round((separateMode ? windowWidth : width) * 0.24))
     readonly property int tabWidth: 38     // about the size of a mouse cursor (a few px hide behind the edge)
     readonly property int tabHeight: 30
     readonly property bool tabShown: !tabClosed && !open && !blocked && Chiaki.session !== null

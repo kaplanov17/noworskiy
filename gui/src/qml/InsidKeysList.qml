@@ -1,4 +1,6 @@
 // INSID: which key does what in GTA VI (the same list in the side panel and in the Esc menu).
+// Every section is its own card; keys are drawn as keycaps, the action is plain text next to them,
+// and what changes in a vehicle or in menus is a quieter second line instead of a bracket.
 import QtQuick
 
 Column {
@@ -6,127 +8,101 @@ Column {
     property real fontSize: 15
     property var only: null            // e.g. [0] or [1, 2, 3]: show just these sections
     property bool showBanner: true     // the line about the key 1 for vehicles at the top
-    spacing: 5
-
-    // colored PlayStation symbols, the way the game shows them in its hints
-    readonly property string cross: "<font color='#7fb0ff'>✕</font>"
-    readonly property string circle: "<font color='#ff6f6f'>○</font>"
-    readonly property string square: "<font color='#ff86d6'>□</font>"
-    readonly property string triangle: "<font color='#52d69a'>△</font>"
+    spacing: 14
 
     readonly property bool mac: Qt.platform.os === "osx" || Qt.platform.os === "macos"
+    readonly property real s: fontSize / 15
+
+    // pad: the controller button the game shows; keys: keycaps; act: what it does; note: a quieter second line
     readonly property var sections: [
-        { title: "Игра просит кнопку джойстика — жми:", rows: [
-            [list.cross + " Крестик", "Пробел (в меню — Enter)"],
-            [list.circle + " Круг", "C (в меню — Backspace)"],
-            [list.square + " Квадрат", "E или R"],
-            [list.triangle + " Треугольник", "F"],
-            ["L1", list.mac ? "Caps Lock или Tab (в транспорте — правая кнопка мыши)" : "Caps Lock (в транспорте — правая кнопка мыши)"],
-            ["R1", "Q (в транспорте — левая кнопка мыши)"],
-            ["L2", "Правая кнопка мыши (в транспорте — S)"],
-            ["R2", "Левая кнопка мыши (в транспорте — W)"],
-            ["L3 — нажать левый стик", "Shift (в транспорте — E)"],
-            ["R3 — нажать правый стик", "X или средняя кнопка мыши"],
-            ["Левый стик", "W A S D"],
-            ["Правый стик", "Мышь"],
-            ["Крестовина ↑ ↓ ← →", "Стрелки"],
-            ["Options", "Esc"],
-            ["Сенсорная панель", "V или M"]
+        { title: "Кнопки джойстика", sub: "Игра показывает кнопку джойстика — нажми эту клавишу", rows: [
+            { pad: "✕", color: "#7fb0ff", act: "Крестик", keys: ["Пробел"], note: "в меню — Enter" },
+            { pad: "○", color: "#ff6f6f", act: "Круг", keys: ["C"], note: "в меню — Backspace" },
+            { pad: "□", color: "#ff86d6", act: "Квадрат", keys: ["E", "R"], note: "" },
+            { pad: "△", color: "#52d69a", act: "Треугольник", keys: ["F"], note: "" },
+            { pad: "L1", act: "", keys: list.mac ? ["Caps", "Tab"] : ["Caps Lock"], note: "в транспорте — ПКМ" },
+            { pad: "R1", act: "", keys: ["Q"], note: "в транспорте — ЛКМ" },
+            { pad: "L2", act: "", keys: ["ПКМ"], note: "в транспорте — S" },
+            { pad: "R2", act: "", keys: ["ЛКМ"], note: "в транспорте — W" },
+            { pad: "L3", act: "нажать левый стик", keys: ["Shift"], note: "в транспорте — E" },
+            { pad: "R3", act: "нажать правый стик", keys: ["X", "СКМ"], note: "" },
+            { pad: "↑↓←→", act: "крестовина", keys: ["Стрелки"], note: "" },
+            { pad: "Options", act: "", keys: ["Esc"], note: "" },
+            { pad: "Панель", act: "сенсорная панель", keys: ["V", "M"], note: "" }
         ] },
-        { title: "Пешком", rows: [
-            ["W A S D", "Ходьба"],
-            ["Мышь", "Камера"],
-            ["Левая кнопка мыши", "Стрелять"],
-            ["Правая кнопка мыши", "Прицелиться"],
-            ["Shift", "Бег (ещё раз — спринт)"],
-            ["Пробел", "Прыжок, «OK» в меню"],
-            ["E", "Удар"],
-            ["R", "Перезарядка"],
-            ["F", "Сесть в машину / выйти"],
-            ["Q", "Укрытие"],
-            [list.mac ? "Caps Lock или Tab" : "Caps Lock", "Колесо оружия"],
-            ["C", "Присесть"],
-            ["X или средняя кнопка мыши", "Оглянуться"],
-            ["V", "Вид камеры"],
-            ["M", "Меню взаимодействия"],
-            ["Стрелки", "Телефон и стрелки геймпада"],
-            ["Enter / Backspace", "OK / назад в меню"],
-            ["Esc", "Пауза"]
+        { title: "Пешком", sub: "ЛКМ, ПКМ, СКМ — левая, правая и средняя кнопки мыши", rows: [
+            { act: "Ходьба", keys: ["W", "A", "S", "D"], note: "" },
+            { act: "Камера", keys: ["Мышь"], note: "" },
+            { act: "Стрелять", keys: ["ЛКМ"], note: "" },
+            { act: "Прицелиться", keys: ["ПКМ"], note: "" },
+            { act: "Бег", keys: ["Shift"], note: "ещё раз — спринт" },
+            { act: "Прыжок", keys: ["Пробел"], note: "" },
+            { act: "Удар", keys: ["E"], note: "" },
+            { act: "Перезарядка", keys: ["R"], note: "" },
+            { act: "Сесть в транспорт / выйти", keys: ["F"], note: "" },
+            { act: "Укрытие", keys: ["Q"], note: "" },
+            { act: "Колесо оружия", keys: list.mac ? ["Caps", "Tab"] : ["Caps Lock"], note: "" },
+            { act: "Присесть", keys: ["C"], note: "" },
+            { act: "Оглянуться", keys: ["X", "СКМ"], note: "" },
+            { act: "Вид камеры", keys: ["V"], note: "" },
+            { act: "Меню взаимодействия", keys: ["M"], note: "" },
+            { act: "Телефон", keys: ["Стрелки"], note: "" },
+            { act: "OK / назад в меню", keys: ["Enter", "Backspace"], note: "" },
+            { act: "Пауза", keys: ["Esc"], note: "" }
         ] },
-        { title: "В транспорте (включить / выключить — клавиша 1)", rows: [
-            ["W / S", "Газ / тормоз и назад"],
-            ["A / D", "Руль"],
-            ["Пробел", "Ручной тормоз"],
-            ["Левая / правая кнопка мыши", "Стрелять / достать оружие"],
-            ["E", "Гудок"]
+        { title: "В транспорте", sub: "Сел — нажми 1. Вышел — снова 1", rows: [
+            { act: "Газ / тормоз и назад", keys: ["W", "S"], note: "" },
+            { act: "Руль", keys: ["A", "D"], note: "" },
+            { act: "Ручной тормоз, дрифт", keys: ["Пробел"], note: "" },
+            { act: "Стрелять / достать оружие", keys: ["ЛКМ", "ПКМ"], note: "" },
+            { act: "Гудок", keys: ["E"], note: "" }
         ] },
-        { title: "INSID", rows: [
-            ["Esc — держать 3 с", "Меню: выйти из игры"],
-            [list.mac ? "Ctrl + Option" : "Ctrl + Alt", "Освободить курсор"],
-            ["F1", "Эта подсказка"],
-            [list.mac ? "` (слева от 1) — держать" : "Tab — держать", "Кнопки джойстика поверх игры"],
-            ["F2", "Строка подсказок в углу: скрыть / показать"],
-            [list.mac ? "Ctrl + ⌘ + F" : "F11", "Во весь экран"]
+        { title: "INSID", sub: "", rows: [
+            { act: "Меню и выход из игры", keys: ["Esc"], note: "держать 1,5 секунды" },
+            { act: "Освободить курсор", keys: list.mac ? ["Ctrl", "Option"] : ["Ctrl", "Alt"], note: "" },
+            { act: "Эта подсказка", keys: ["F1"], note: "" },
+            { act: "Кнопки джойстика поверх игры", keys: [list.mac ? "`" : "Tab"], note: list.mac ? "держать; клавиша слева от 1" : "держать" },
+            { act: "Строка подсказок в углу", keys: ["F2"], note: "скрыть / показать" },
+            { act: "Во весь экран", keys: list.mac ? ["Ctrl", "⌘", "F"] : ["F11"], note: "" }
         ] }
     ]
 
+    // ---------- the vehicle line nobody should miss ----------
     Rectangle {
         visible: list.showBanner
         width: list.width
-        height: bannerText.implicitHeight + 16
-        radius: 8
-        color: Qt.rgba(1, 0.69, 0.36, 0.16)
+        height: bannerText.implicitHeight + 22 * list.s
+        radius: 12 * list.s
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Qt.rgba(1, 0.36, 0.54, 0.30) }
+            GradientStop { position: 1; color: Qt.rgba(1, 0.64, 0.29, 0.30) }
+        }
         border.width: 1
-        border.color: Qt.rgba(1, 0.69, 0.36, 0.45)
+        border.color: Qt.rgba(1, 0.69, 0.36, 0.55)
         Text {
             id: bannerText
-            anchors.fill: parent
-            anchors.margins: 8
-            verticalAlignment: Text.AlignVCenter
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 14 * list.s
+            anchors.rightMargin: 14 * list.s
             wrapMode: Text.WordWrap
-            text: "Машины, самолёты, катера и вертолёты заводятся на клавишу <b>1</b>. Вышел из транспорта — снова <b>1</b>."
+            textFormat: Text.StyledText
+            text: "Транспорт: при посадке нажмите <b>1</b>, при выходе — снова <b>1</b>."
             color: "white"
             font.pixelSize: list.fontSize
+            lineHeight: 1.2
         }
     }
-    Item { width: 1; height: list.showBanner ? 4 : 0 }
 
     Repeater {
         model: list.only ? list.sections.filter((x, i) => list.only.indexOf(i) >= 0) : list.sections
-        delegate: Column {
+        delegate: InsidKeysSection {
             width: list.width
-            spacing: 4
-            Text {
-                topPadding: index > 0 ? 10 : 0
-                text: modelData.title
-                color: "#ffb15c"
-                font.pixelSize: list.fontSize
-                font.weight: Font.DemiBold
-                width: parent.width
-                wrapMode: Text.WordWrap
-            }
-            Repeater {
-                model: modelData.rows
-                delegate: Row {
-                    width: list.width
-                    spacing: 10
-                    Text {
-                        width: Math.round(list.width * 0.44)
-                        text: modelData[0]
-                        color: "white"
-                        font.pixelSize: list.fontSize
-                        font.weight: Font.DemiBold
-                        wrapMode: Text.WordWrap
-                    }
-                    Text {
-                        width: list.width - Math.round(list.width * 0.44) - 10
-                        text: modelData[1]
-                        color: Qt.rgba(1, 1, 1, 0.82)
-                        font.pixelSize: list.fontSize
-                        wrapMode: Text.WordWrap
-                    }
-                }
-            }
+            section: modelData
+            s: list.s
+            fontSize: list.fontSize
         }
     }
 }

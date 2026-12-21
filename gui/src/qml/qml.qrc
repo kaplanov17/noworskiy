@@ -8,6 +8,8 @@
     <file>InsidGameMenu.qml</file>
     <file>InsidSplash.qml</file>
     <file>InsidKeysList.qml</file>
+    <file>InsidKeysSection.qml</file>
+    <file>InsidKeycap.qml</file>
     <file>InsidKeysPanel.qml</file>
     <file>InsidHints.qml</file>
     <file>InsidHintsStrip.qml</file>
