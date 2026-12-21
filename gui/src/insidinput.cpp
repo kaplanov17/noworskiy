@@ -349,9 +349,9 @@ void InsidInput::Rebuild()
 void InsidInput::Tick()
 {
 	// Average speed over the last WINDOW milliseconds. A 125 Hz mouse reports every 8 ms and a
-	// 1000 Hz one every 1 ms; averaging over 16 ms gives the camera the same steady speed for both,
-	// instead of jumping between full speed and zero from one report to the next.
-	constexpr double WINDOW = 16.0;
+	// 1000 Hz one every 1 ms; averaging smooths the camera instead of jumping between full speed and
+	// zero from one report to the next. 8 ms (was 16) halves the delay this adds, about 4 ms now.
+	constexpr double WINDOW = 8.0;
 	const double now = clock.nsecsElapsed() / 1e6;
 	int drop = 0;
 	while(drop < samples.size() && samples[drop].t < now - WINDOW)
