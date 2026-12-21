@@ -9,6 +9,7 @@ Item {
     property string subtitle: ""
     property bool busy: true
     property string tips: ""           // small lines under the text, e.g. advice while the game starts
+    property string highlight: ""      // one line that must not be missed, in a bright box above the tips
     Rectangle { anchors.fill: parent; color: "#1a0f2e" }
     Image {
         anchors.fill: parent
@@ -87,7 +88,32 @@ Item {
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
         }
-        Item { width: 1; height: 30; visible: splash.tips !== "" }
+        Item { width: 1; height: 30; visible: splash.tips !== "" || splash.highlight !== "" }
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: splash.highlight !== ""
+            width: Math.min(splash.width - 80, hlText.implicitWidth + 44)
+            height: hlText.implicitHeight + 26
+            radius: 16
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#ff5c8a" }
+                GradientStop { position: 1; color: "#ffa24a" }
+            }
+            Text {
+                id: hlText
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, splash.width - 124)
+                text: splash.highlight
+                textFormat: Text.StyledText
+                color: "white"
+                font.pixelSize: 21
+                font.weight: Font.DemiBold
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+            }
+        }
+        Item { width: 1; height: 14; visible: splash.tips !== "" && splash.highlight !== "" }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: splash.tips !== ""

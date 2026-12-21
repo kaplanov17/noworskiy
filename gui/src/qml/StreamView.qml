@@ -163,6 +163,8 @@ Item {
             subtitle: sessionError ? errorTextLabel.text
                       : loadingView.waking ? "Она спала или ещё заканчивает прошлую игру. Обычно это меньше минуты."
                       : loadingView.launching ? view.insidLaunchSubtitle : "Приятной игры!"
+            highlight: sessionError || Chiaki.insidBookingId <= 0 ? ""
+                       : "Сел в машину, мотоцикл, самолёт, катер или вертолёт — нажми <b>1</b>, чтобы завести"
             tips: sessionError || Chiaki.insidBookingId <= 0 ? ""
                   : "Рекомендуем играть по кабелю — так картинка лучше. По Wi‑Fi — лучше в сети 5 ГГц.\n"
                     + "Меню и выход из игры — зажми Esc на 3 секунды. Все клавиши — F1."

@@ -19,6 +19,27 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 14 * strip.s
+        // the thing nobody guesses: a vehicle starts only on 1
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            height: 26 * strip.s
+            width: oneText.implicitWidth + 18 * strip.s
+            radius: 7 * strip.s
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#ff5c8a" }
+                GradientStop { position: 1; color: "#ffa24a" }
+            }
+            Text {
+                id: oneText
+                anchors.centerIn: parent
+                text: "Сел в транспорт — жми <b>1</b>"
+                textFormat: Text.StyledText
+                color: "white"
+                font.pixelSize: 14 * strip.s
+                font.weight: Font.DemiBold
+            }
+        }
         Repeater {
             model: strip.items
             Row {
