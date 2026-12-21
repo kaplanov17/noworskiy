@@ -1,5 +1,5 @@
-// INSID: "Сели в транспорт — нажмите цифру [1] …" with the 1 drawn as a real keycap,
-// so nobody reads it as "one time" or misses that it is the digit key above Q.
+// INSID: how the keys switch for vehicles, with the keys drawn as keycaps:
+// F gets in / out and switches the controls by itself; G is the triangle's other jobs; 1 fixes a mix-up.
 import QtQuick
 
 Flow {
@@ -17,18 +17,19 @@ Flow {
         font.pixelSize: line.fontSize
         font.weight: Font.DemiBold
     }
-    component One: InsidKeycap {
-        label: "1"
+    component Key: InsidKeycap {
         s: line.s
-        fontSize: line.fontSize * 1.15
+        fontSize: line.fontSize * 1.1
         y: Math.round(1 * line.s)
         color: Qt.rgba(1, 1, 1, 0.22)
         border.color: Qt.rgba(1, 1, 1, 0.75)
     }
 
-    Words { text: line.compact ? "Транспорт — цифра" : "Сели в транспорт — нажмите цифру" }
-    One {}
-    Words { visible: !line.compact; text: "(над буквой Q)." }
-    Words { visible: !line.compact; text: "Вышли — снова" }
-    One { visible: !line.compact }
+    Words { text: line.compact ? "Сесть / выйти —" : "Сесть в транспорт и выйти —" }
+    Key { label: "F" }
+    Words { visible: !line.compact; text: ", управление переключится само." }
+    Words { text: line.compact ? "  Багажник, аптечка —" : "Багажник, аптечка —" }
+    Key { label: "G" }
+    Words { visible: !line.compact; text: ". Если управление перепуталось —" }
+    Key { visible: !line.compact; label: "1" }
 }

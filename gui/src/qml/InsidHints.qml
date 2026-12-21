@@ -56,7 +56,18 @@ Item {
     }
     onBlockedChanged: if (blocked) held = false
 
+    readonly property bool driving: Chiaki.session ? !!Chiaki.session.insidDriving : false
+    readonly property bool badgeShown: driving && !blocked && Chiaki.session !== null
+    onDrivingChanged: Chiaki.window.requestOverlayUpdate()
+
     // ---------- inline (Vulkan renderer) ----------
+    // which controls are on: shown only in the vehicle mode, so a wrong F press is noticed at once
+    InsidDriveBadge {
+        visible: !hints.separateMode && hints.badgeShown
+        s: hints.s
+        x: Math.round(18 * hints.s)
+        y: parent.height - height - Math.round(18 * hints.s) - (hints.stripShown ? Math.round(48 * hints.s) : 0)
+    }
     InsidHintsStrip {
         visible: !hints.separateMode && hints.stripShown
         s: hints.s
@@ -85,6 +96,18 @@ Item {
         x: hints.windowX + Math.round(18 * hints.s)
         y: hints.windowY + hints.windowHeight - height - Math.round(18 * hints.s)
         InsidHintsStrip { id: winStrip; s: hints.s; holdKey: hints.holdKey }
+    }
+    Window {
+        visible: hints.separateMode && hints.badgeShown && hints.windowWidth > 0
+        flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
+               | Qt.WindowTransparentForInput
+        color: "transparent"
+        transientParent: hints.hostWindow
+        width: winBadge.width
+        height: winBadge.height
+        x: hints.windowX + Math.round(18 * hints.s)
+        y: hints.windowY + hints.windowHeight - height - Math.round(18 * hints.s) - (hints.stripShown ? Math.round(48 * hints.s) : 0)
+        InsidDriveBadge { id: winBadge; s: hints.s }
     }
     Window {
         visible: hints.separateMode && hints.cardShown && hints.windowWidth > 0

@@ -19,7 +19,7 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 14 * strip.s
-        // the thing nobody guesses: a vehicle is driven only after the digit 1
+        // the vehicle keys: F gets in / out and switches the controls, G is the triangle for everything else
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             height: Math.round(30 * strip.s)
@@ -36,14 +36,14 @@ Rectangle {
                 spacing: Math.round(6 * strip.s)
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Сели в транспорт —"
+                    text: "Сесть / выйти —"
                     color: "white"
                     font.pixelSize: 13 * strip.s
                     font.weight: Font.DemiBold
                 }
                 InsidKeycap {
                     anchors.verticalCenter: parent.verticalCenter
-                    label: "1"
+                    label: "F"
                     s: strip.s * 0.85
                     fontSize: 15 * strip.s
                     color: Qt.rgba(1, 1, 1, 0.25)
@@ -51,14 +51,14 @@ Rectangle {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: ".  Вышли —"
+                    text: "·  Багажник, аптечка —"
                     color: "white"
                     font.pixelSize: 13 * strip.s
                     font.weight: Font.DemiBold
                 }
                 InsidKeycap {
                     anchors.verticalCenter: parent.verticalCenter
-                    label: "1"
+                    label: "G"
                     s: strip.s * 0.85
                     fontSize: 15 * strip.s
                     color: Qt.rgba(1, 1, 1, 0.25)

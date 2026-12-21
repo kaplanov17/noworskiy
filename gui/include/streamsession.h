@@ -156,6 +156,7 @@ class StreamSession : public QObject
 	Q_OBJECT
 	Q_PROPERTY(QString host READ GetHost CONSTANT)
 	Q_PROPERTY(bool connected READ GetConnected NOTIFY ConnectedChanged)
+	Q_PROPERTY(bool insidDriving READ InsidDriving NOTIFY InsidDrivingChanged)
 	Q_PROPERTY(double measuredBitrate READ GetMeasuredBitrate NOTIFY MeasuredBitrateChanged)
 	Q_PROPERTY(double averagePacketLoss READ GetAveragePacketLoss NOTIFY AveragePacketLossChanged)
 	Q_PROPERTY(bool muted READ GetMuted WRITE SetMuted NOTIFY MutedChanged)
@@ -224,6 +225,7 @@ class StreamSession : public QObject
 		float PS_TOUCHPAD_MAX_X, PS_TOUCHPAD_MAX_Y;
 		ChiakiControllerState keyboard_state;
 		InsidInput *insid_input = nullptr;
+		bool insid_driving = false;
 		ChiakiControllerState touch_state;
 		QMap<int, uint8_t> touch_tracker;
 		int8_t mouse_touch_id;
@@ -378,6 +380,7 @@ class StreamSession : public QObject
 		// INSID keyboard + mouse mode
 		std::atomic<bool> insid_audio_muted{false};
 		bool InsidMouseMode() const { return insid_input != nullptr; }
+		bool InsidDriving() const { return insid_driving; }
 		void HandleMouseDelta(double dx, double dy);
 		void InsidReleaseAll();
 		void InsidTapButton(uint32_t button);
@@ -398,6 +401,7 @@ class StreamSession : public QObject
 		void BlockInput(bool block) { input_block = block ? 1 : 2; SendFeedbackState(); }
 
 	signals:
+		void InsidDrivingChanged();
 		void FfmpegFrameAvailable();
 		void RumbleHapticPushed(uint16_t strength);
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE

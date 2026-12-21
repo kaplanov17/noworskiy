@@ -520,6 +520,10 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	{
 		insid_input = new InsidInput(connect_info.settings, this);
 		connect(insid_input, &InsidInput::StateChanged, this, &StreamSession::SendFeedbackState);
+		connect(insid_input, &InsidInput::DrivingModeChanged, this, [this](bool on) {
+			insid_driving = on;
+			emit InsidDrivingChanged();
+		});
 	}
 	touch_tracker=QMap<int, uint8_t>();
 	mouse_touch_id=-1;

@@ -11,6 +11,7 @@
     <file>InsidKeysSection.qml</file>
     <file>InsidKeycap.qml</file>
     <file>InsidVehicleKeyLine.qml</file>
+    <file>InsidDriveBadge.qml</file>
     <file>InsidKeysPanel.qml</file>
     <file>InsidHints.qml</file>
     <file>InsidHintsStrip.qml</file>
