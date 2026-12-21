@@ -165,9 +165,9 @@ Item {
                       : loadingView.launching ? view.insidLaunchSubtitle : "Приятной игры!"
             vehicleHint: !sessionError && Chiaki.insidBookingId > 0
             tips: sessionError || Chiaki.insidBookingId <= 0 ? ""
-                  : "Рекомендуем играть по кабелю — так картинка лучше. По Wi‑Fi — лучше в сети 5 ГГц.\n"
-                    + "Для чёткой картинки выключи YouTube, торренты, загрузки и обновления — на этом компьютере и на других устройствах дома.\n"
-                    + "Меню и выход из игры — зажми Esc на 1,5 секунды. Все клавиши — F1."
+                  : "Рекомендуем играть по кабелю — так картинка лучше. По Wi‑Fi лучше выбрать сеть 5 ГГц.\n"
+                    + "Для более чёткой картинки советуем на время игры поставить на паузу YouTube, торренты и загрузки на этом и других устройствах дома.\n"
+                    + "Меню и выход из игры — удерживайте Esc 1,5 секунды. Все клавиши — F1."
         }
 
         // chiaki fills these in on errors; they are shown through the splash above
@@ -292,7 +292,7 @@ Item {
     // INSID: the picture stopped coming (the internet dropped): say so over the game until it comes back
     property bool insidNetLost: false
     readonly property string insidNetTitle: "Сетевое подключение потеряно"
-    readonly property string insidNetText: "Проверь интернет. Лучше всего подключи компьютер кабелем напрямую к роутеру и выключи YouTube, торренты и загрузки. Как только связь вернётся, игра продолжится."
+    readonly property string insidNetText: "Пожалуйста, проверьте интернет. Советуем подключить компьютер кабелем к роутеру и поставить на паузу YouTube, торренты и загрузки. Как только связь вернётся, игра продолжится."
     Timer {
         interval: 500
         repeat: true
