@@ -4,6 +4,8 @@
 #define CHIAKI_STREAMSESSION_H
 
 #include <chiaki/session.h>
+#include <QFile>
+#include <QElapsedTimer>
 #include <chiaki/opusdecoder.h>
 #include <chiaki/opusencoder.h>
 #include <chiaki/ffmpegdecoder.h>
@@ -34,6 +36,8 @@
 
 #include <atomic>
 #include <QObject>
+#include <QFile>
+#include <QElapsedTimer>
 #include <QImage>
 #include <QMouseEvent>
 #include <QMutex>
@@ -226,6 +230,12 @@ class StreamSession : public QObject
 		ChiakiControllerState keyboard_state;
 		InsidInput *insid_input = nullptr;
 		bool insid_driving = false;
+		// test builds only: what the game sends to the controller's triggers and motors, to find out
+		// whether "in a vehicle" can be recognised without pressing F
+		QFile *insid_trig_log = nullptr;
+		QElapsedTimer insid_trig_clock;
+		int insid_last_rumble = -1;
+		void InsidTrigLog(const QString &line);
 		ChiakiControllerState touch_state;
 		QMap<int, uint8_t> touch_tracker;
 		int8_t mouse_touch_id;

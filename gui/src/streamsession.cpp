@@ -4,6 +4,9 @@
 #include <settings.h>
 #include <controllermanager.h>
 #include <insidinput.h>
+#include <QStandardPaths>
+#include <QDir>
+#include <QDateTime>
 
 #include <chiaki/base64.h>
 #include <chiaki/streamconnection.h>
@@ -523,8 +526,28 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 		connect(insid_input, &InsidInput::DrivingModeChanged, this, [this](bool on) {
 			insid_driving = on;
 			emit InsidDrivingChanged();
+			InsidTrigLog(on ? QStringLiteral("=== УПРАВЛЕНИЕ: ТРАНСПОРТ")
+			                : QStringLiteral("=== УПРАВЛЕНИЕ: ПЕШКОМ"));
 		});
 	}
+#ifdef INSID_VERSION
+	if(QStringLiteral(INSID_VERSION).contains(QStringLiteral("test")))
+	{
+		const QString dir = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
+		insid_trig_log = new QFile(QDir(dir).filePath(QStringLiteral("INSID-курки-%1.txt")
+			.arg(QDateTime::currentDateTime().toString(QStringLiteral("dd.MM-HH.mm")))), this);
+		if(insid_trig_log->open(QIODevice::WriteOnly | QIODevice::Text))
+		{
+			insid_trig_clock.start();
+			InsidTrigLog(QStringLiteral("INSID %1 — запись сигналов курков и вибрации").arg(QStringLiteral(INSID_VERSION)));
+		}
+		else
+		{
+			delete insid_trig_log;
+			insid_trig_log = nullptr;
+		}
+	}
+#endif
 	touch_tracker=QMap<int, uint8_t>();
 	mouse_touch_id=-1;
 	dpad_touch_id =-1;
@@ -2533,6 +2556,20 @@ void StreamSession::Event(ChiakiEvent *event)
 			emit NicknameReceived(event->server_nickname);
 			break;
 		case CHIAKI_EVENT_RUMBLE: {
+			if(insid_trig_log)
+			{
+				// only when the vibration starts or stops, not every change of strength
+				const int on = (event->rumble.left || event->rumble.right) ? 1 : 0;
+				const int l = static_cast<int>(event->rumble.left), r = static_cast<int>(event->rumble.right);
+				QMetaObject::invokeMethod(this, [this, on, l, r]() {
+					if(on != insid_last_rumble)
+					{
+						insid_last_rumble = on;
+						InsidTrigLog(on ? QStringLiteral("вибрация началась (%1 / %2)").arg(l).arg(r)
+						                : QStringLiteral("вибрация закончилась"));
+					}
+				});
+			}
 			if(ps5_rumble_intensity < 0)
 				return;
 			uint8_t left = event->rumble.left;
@@ -2686,6 +2723,19 @@ void StreamSession::Event(ChiakiEvent *event)
 						if(insid_input)
 							insid_input->SetDriving(true);
 					});
+			}
+			if(insid_trig_log)
+			{
+				auto hex = [](const uint8_t *d) {
+					QStringList parts;
+					for(int i = 0; i < 10; i++)
+						parts << QStringLiteral("%1").arg(static_cast<unsigned>(d[i]), 2, 16, QLatin1Char('0'));
+					return parts.join(' ');
+				};
+				const QString line = QStringLiteral("курки  L2 тип %1 [%2]   R2 тип %3 [%4]")
+					.arg(static_cast<unsigned>(event->trigger_effects.type_left), 2, 16, QLatin1Char('0')).arg(hex(event->trigger_effects.left))
+					.arg(static_cast<unsigned>(event->trigger_effects.type_right), 2, 16, QLatin1Char('0')).arg(hex(event->trigger_effects.right));
+				QMetaObject::invokeMethod(this, [this, line]() { InsidTrigLog(line); });
 			}
 			if(ps5_trigger_intensity < 0)
 				return;
@@ -3055,4 +3105,15 @@ static void FfmpegFrameCb(ChiakiFfmpegDecoder *decoder, void *user)
 {
 	auto session = reinterpret_cast<StreamSession *>(user);
 	StreamSessionPrivate::TriggerFfmpegFrameAvailable(session);
+}
+
+void StreamSession::InsidTrigLog(const QString &line)
+{
+	if(!insid_trig_log)
+		return;
+	const qint64 ms = insid_trig_clock.isValid() ? insid_trig_clock.elapsed() : 0;
+	const QString stamp = QStringLiteral("%1:%2.%3").arg(ms / 60000, 2, 10, QLatin1Char('0'))
+		.arg((ms / 1000) % 60, 2, 10, QLatin1Char('0')).arg((ms / 100) % 10);
+	insid_trig_log->write((stamp + QStringLiteral("  ") + line + QStringLiteral("\n")).toUtf8());
+	insid_trig_log->flush();
 }
