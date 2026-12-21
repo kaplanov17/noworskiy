@@ -63,7 +63,8 @@ const Binding foot_layout[] = {
 	{Qt::Key_M,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // interaction menu (hold)
 	{Qt::Key_Escape,     ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},  // pause
 	{Qt::Key_P,          ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},
-	{Qt::Key_Up,         ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_UP},  // phone
+	{Qt::Key_T,          ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_UP},  // phone (on foot and in a vehicle)
+	{Qt::Key_Up,         ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_UP},  // menus and the phone's lists
 	{Qt::Key_Down,       ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN},
 	{Qt::Key_Left,       ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT},
 	{Qt::Key_Right,      ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT},
