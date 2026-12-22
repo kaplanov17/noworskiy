@@ -317,7 +317,7 @@ Item {
                 InsidKeysList {
                     id: keysRight
                     width: (keysFlick.width - 32) / 2
-                    only: [1, 2, 3]
+                    only: [1, 2, 3, 4]
                     showBanner: false
                     fontSize: 15
                 }

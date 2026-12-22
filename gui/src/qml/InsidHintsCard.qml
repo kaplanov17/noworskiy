@@ -66,12 +66,23 @@ Rectangle {
                 fontSize: 14
                 s: 0.9
             }
-            InsidKeysSection {
+            Column {
                 width: (col.width - 16) / 2
-                section: data.sections[1]
-                padColors: data.padColors
-                fontSize: 14
-                s: 0.9
+                spacing: 12
+                InsidKeysSection {
+                    width: parent.width
+                    section: data.sections[1]
+                    padColors: data.padColors
+                    fontSize: 14
+                    s: 0.9
+                }
+                InsidKeysSection {
+                    width: parent.width
+                    section: data.sections[2]
+                    padColors: data.padColors
+                    fontSize: 14
+                    s: 0.9
+                }
             }
         }
     }

@@ -1,5 +1,5 @@
 // INSID: one line about the vehicle controls, with the key drawn as a keycap:
-// they switch by themselves while driving; the 1 key fixes a mix-up.
+// cars and boats switch the keys by themselves; F gets the keys back if they are stuck.
 import QtQuick
 
 Flow {
@@ -18,17 +18,10 @@ Flow {
         font.weight: Font.DemiBold
     }
 
-    Words { text: "Садитесь — управление переключится само. Выйти — F или G." }
-    Words { text: "В самолёте и вертолёте —" }
-    InsidKeycap {
-        label: "1"
-        s: line.s
-        fontSize: line.fontSize * 1.1
-        y: Math.round(1 * line.s)
-        color: Qt.rgba(1, 1, 1, 0.22)
-        border.color: Qt.rgba(1, 1, 1, 0.75)
-    }
-    Words { text: ". Если клавиатура не работает —" }
+    Words { text: "В машину и лодку садитесь как обычно —" }
+    Words { text: "управление переключится само." }
+    Words { text: "Выйти — F или G." }
+    Words { text: "Если клавиатура не работает —" }
     InsidKeycap {
         label: "F"
         s: line.s
