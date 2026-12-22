@@ -209,14 +209,27 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 	// F also puts the keys back to on foot. Getting in is caught by the game's pedal signal.
 	// F and G are both △. Getting in switches the keys by itself (the game's pedal signal);
 	// in a vehicle △ gets out, so F or G there puts the keys back to on foot.
-	if((key == Qt::Key_F || key == Qt::Key_G) && press && driving)
+	if(!chase_clock.isValid())
+		chase_clock.start();
+	// the pause menu and the map: Esc / P / M open and close them, Backspace and Enter leave them
+	if(press && (key == Qt::Key_Escape || key == Qt::Key_P || key == Qt::Key_M))
+		menu_open = !menu_open;
+	else if(press && (key == Qt::Key_Backspace || key == Qt::Key_Return || key == Qt::Key_Enter))
+		menu_open = false;
+
+	if((key == Qt::Key_F || key == Qt::Key_G) && press && menu_open)
+		; // a menu button, the keys stay as they are
+	else if((key == Qt::Key_F || key == Qt::Key_G) && press && driving)
 	{
 		driving = false;
+		last_exit = chase_clock.elapsed();
 		qInfo() << "INSID input: driving mode off (F/G)";
 		emit DrivingModeChanged(driving);
 	}
-	else if((key == Qt::Key_F || key == Qt::Key_G) && press && !driving && InChase())
+	else if((key == Qt::Key_F || key == Qt::Key_G) && press && !driving && InChase()
+		&& chase_clock.elapsed() - last_exit > 2000)
 	{
+		// (not within 2 s of getting out: a second F while climbing out is not a new car)
 		// police chase: no pedal signal from the game, so getting in with F / G switches the keys
 		driving = true;
 		qInfo() << "INSID input: driving mode on (F/G in a police chase)";
@@ -290,6 +303,9 @@ void InsidInput::ReleaseAll()
 
 void InsidInput::TapButton(uint32_t button)
 {
+	// a short Esc comes here (not through HandleKey): it opens or closes the pause menu
+	if(button == CHIAKI_CONTROLLER_BUTTON_OPTIONS)
+		menu_open = !menu_open;
 	tap_buttons |= button;
 	Rebuild();
 	QTimer::singleShot(120, this, [this, button]() {

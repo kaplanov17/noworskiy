@@ -39,6 +39,7 @@ class InsidInput : public QObject
 		void SetDriving(bool on);
 		// the controller's light bar: red and blue in turn = a police chase
 		void NoteLightBar(int r, int g, int b);
+
 		bool Locked() const { return locked; }
 
 		ChiakiControllerState State() const { return state; }
@@ -57,6 +58,10 @@ class InsidInput : public QObject
 		QElapsedTimer chase_clock;
 		qint64 chase_red = -100000, chase_blue = -100000;
 		bool InChase() const;
+		qint64 last_exit = -100000;
+		// the game's pause menu or map is open (Esc, P or M opened it): F / G there are menu buttons,
+		// not getting in or out, so they leave the keys alone
+		bool menu_open = false;
 		bool touchpad_long = false;    // V is holding the touchpad right now
 
 		// mouse movement of the last few milliseconds: the camera speed is their average,
