@@ -1,5 +1,6 @@
 // INSID: hints for the controller buttons the game asks for (✕ □ ○ △ …), shown over the game.
-// A. A small strip in the bottom-left corner, on by default, F2 hides / shows it (remembered).
+// A. A small strip in the bottom-right corner (the minimap is bottom-left), on by default,
+//    F2 hides / shows it (remembered).
 // B. While Tab is held (on the Mac the key left of 1): a card a bit above the middle with every button.
 //    Only the hint key is taken by INSID: moving, shooting and the rest keep working while the card is up.
 // With the OpenGL renderer QML can't be drawn over the video, so both are also made as small windows
@@ -65,14 +66,14 @@ Item {
     InsidDriveBadge {
         visible: !hints.separateMode && hints.badgeShown
         s: hints.s
-        x: Math.round(10 * hints.s)
+        x: parent.width - width - Math.round(10 * hints.s)
         y: parent.height - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0)
     }
     InsidHintsStrip {
         visible: !hints.separateMode && hints.stripShown
         s: hints.s
         holdKey: hints.holdKey
-        x: Math.round(10 * hints.s)
+        x: parent.width - width - Math.round(10 * hints.s)
         y: parent.height - height - Math.round(6 * hints.s)
     }
     InsidHintsCard {
@@ -93,7 +94,7 @@ Item {
         transientParent: hints.hostWindow
         width: winStrip.width
         height: winStrip.height
-        x: hints.windowX + Math.round(10 * hints.s)
+        x: hints.windowX + hints.windowWidth - width - Math.round(10 * hints.s)
         y: hints.windowY + hints.windowHeight - height - Math.round(6 * hints.s)
         InsidHintsStrip { id: winStrip; s: hints.s; holdKey: hints.holdKey }
     }
@@ -105,7 +106,7 @@ Item {
         transientParent: hints.hostWindow
         width: winBadge.width
         height: winBadge.height
-        x: hints.windowX + Math.round(10 * hints.s)
+        x: hints.windowX + hints.windowWidth - width - Math.round(10 * hints.s)
         y: hints.windowY + hints.windowHeight - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0)
         InsidDriveBadge { id: winBadge; s: hints.s }
     }
