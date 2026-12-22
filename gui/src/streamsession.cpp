@@ -2673,11 +2673,14 @@ void StreamSession::Event(ChiakiEvent *event)
 			// menus, the map, cutscenes and getting in or out — that one changes nothing.
 			if(insid_input && event->trigger_effects.type_left == 0x21)
 			{
+				// only the pedal is trusted: inside a vehicle the game also sends the on-foot effects at times,
+				// so leaving the vehicle stays on F
 				const bool pedal = event->trigger_effects.left[0] == 0xff && event->trigger_effects.left[1] == 0x03;
-				QMetaObject::invokeMethod(this, [this, pedal]() {
-					if(insid_input)
-						insid_input->SetDriving(pedal);
-				});
+				if(pedal)
+					QMetaObject::invokeMethod(this, [this]() {
+						if(insid_input)
+							insid_input->SetDriving(true);
+					});
 			}
 			if(ps5_trigger_intensity < 0)
 				return;

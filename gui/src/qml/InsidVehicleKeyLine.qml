@@ -18,7 +18,7 @@ Flow {
         font.weight: Font.DemiBold
     }
 
-    Words { text: "За рулём управление переключается само." }
+    Words { text: "Сесть и выйти — F, управление переключится само." }
     Words { text: "Если клавиатура не работает —" }
     InsidKeycap {
         label: "F"
