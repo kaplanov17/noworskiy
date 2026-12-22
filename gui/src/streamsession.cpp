@@ -7,6 +7,7 @@
 #include <QStandardPaths>
 #include <QDir>
 #include <QDateTime>
+#include <QTime>
 
 #include <chiaki/base64.h>
 #include <chiaki/streamconnection.h>
@@ -539,7 +540,8 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 		if(insid_trig_log->open(QIODevice::WriteOnly | QIODevice::Text))
 		{
 			insid_trig_clock.start();
-			InsidTrigLog(QStringLiteral("INSID %1 — запись сигналов курков и вибрации").arg(QStringLiteral(INSID_VERSION)));
+			InsidTrigLog(QStringLiteral("INSID %1 — запись сигналов курков, вибрации и подсветки, %2")
+				.arg(QStringLiteral(INSID_VERSION), QDateTime::currentDateTime().toString(QStringLiteral("dd.MM.yyyy"))));
 		}
 		else
 		{
@@ -2354,6 +2356,8 @@ void StreamSession::PushHapticsFrame(uint8_t *buf, size_t buf_size)
 		CHIAKI_LOGE(log.GetChiakiLog(), "Haptics audio has invalid size: %zu", buf_size);
 		return;
 	}
+	if(insid_trig_log)
+		InsidHapticsMeter(buf, buf_size);
 
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE
 	if(sdeck && haptics_handheld > 0 && enable_steamdeck_haptics)
@@ -2594,6 +2598,18 @@ void StreamSession::Event(ChiakiEvent *event)
 			break;
 		}
 		case CHIAKI_EVENT_LED_COLOR: {
+			if(insid_trig_log)
+			{
+				const int rgb = (event->led_state[0] << 16) | (event->led_state[1] << 8) | event->led_state[2];
+				QMetaObject::invokeMethod(this, [this, rgb]() {
+					if(rgb != insid_led_last)
+					{
+						insid_led_last = rgb;
+						InsidTrigLog(QStringLiteral("подсветка  %1 %2 %3")
+							.arg((rgb >> 16) & 0xff).arg((rgb >> 8) & 0xff).arg(rgb & 0xff));
+					}
+				});
+			}
 			memcpy(led_color, event->led_state, 3);
 			uint8_t led_state[3];
 			memcpy(led_state, led_color, 3);
@@ -3107,12 +3123,44 @@ static void FfmpegFrameCb(ChiakiFfmpegDecoder *decoder, void *user)
 	StreamSessionPrivate::TriggerFfmpegFrameAvailable(session);
 }
 
+// Called on the haptics thread for every haptics frame (stereo 16-bit samples). Once a second the
+// average strength (0…1000) goes to the log; silence is written only once, when the hum stops.
+void StreamSession::InsidHapticsMeter(const uint8_t *buf, size_t buf_size)
+{
+	const size_t n = buf_size / sizeof(int16_t);
+	for(size_t i = 0; i < n; i++)
+	{
+		int16_t v;
+		memcpy(&v, buf + i * sizeof(int16_t), sizeof(int16_t));
+		insid_hap_sum += v < 0 ? -static_cast<double>(v) : static_cast<double>(v);
+	}
+	insid_hap_count += static_cast<qint64>(n);
+	const qint64 now = insid_trig_clock.isValid() ? insid_trig_clock.elapsed() : 0;
+	if(insid_hap_window < 0)
+		insid_hap_window = now;
+	if(now - insid_hap_window < 1000)
+		return;
+	const double avg = insid_hap_count > 0 ? insid_hap_sum / static_cast<double>(insid_hap_count) : 0.0;
+	const int level = static_cast<int>(avg * 1000.0 / 32767.0 + 0.5); // 0…1000
+	insid_hap_sum = 0;
+	insid_hap_count = 0;
+	insid_hap_window = now;
+	QMetaObject::invokeMethod(this, [this, level]() {
+		if(level > 0 || insid_hap_last > 0)
+			InsidTrigLog(QStringLiteral("гул  %1").arg(level));
+		insid_hap_last = level;
+	});
+}
+
 void StreamSession::InsidTrigLog(const QString &line)
 {
 	if(!insid_trig_log)
 		return;
 	const qint64 ms = insid_trig_clock.isValid() ? insid_trig_clock.elapsed() : 0;
-	const QString stamp = QStringLiteral("%1:%2.%3").arg(ms / 60000, 2, 10, QLatin1Char('0'))
+	// clock time first (to match a screen recording), then the time since the start
+	const QString stamp = QStringLiteral("%1  (%2:%3.%4)")
+		.arg(QTime::currentTime().toString(QStringLiteral("HH:mm:ss.zzz")).left(10))
+		.arg(ms / 60000, 2, 10, QLatin1Char('0'))
 		.arg((ms / 1000) % 60, 2, 10, QLatin1Char('0')).arg((ms / 100) % 10);
 	insid_trig_log->write((stamp + QStringLiteral("  ") + line + QStringLiteral("\n")).toUtf8());
 	insid_trig_log->flush();

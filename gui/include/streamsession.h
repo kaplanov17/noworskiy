@@ -235,6 +235,13 @@ class StreamSession : public QObject
 		QFile *insid_trig_log = nullptr;
 		QElapsedTimer insid_trig_clock;
 		int insid_last_rumble = -1;
+		// haptics "hum" (engine, road…) measured once a second, and the light bar colour
+		double insid_hap_sum = 0;
+		qint64 insid_hap_count = 0;
+		qint64 insid_hap_window = -1;
+		int insid_hap_last = -1;
+		int insid_led_last = -1;
+		void InsidHapticsMeter(const uint8_t *buf, size_t buf_size);
 		void InsidTrigLog(const QString &line);
 		ChiakiControllerState touch_state;
 		QMap<int, uint8_t> touch_tracker;
