@@ -89,6 +89,9 @@ const Binding driving_layout[] = {
 	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // exit vehicle
 	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // horn / nitro
 	// the arrows stay the d-pad as on foot: the phone, hold ← radio / vehicle menu, hold → partner menu
+	// motorbike lean is the left stick up / down: 2 forward, 3 back
+	{Qt::Key_2,          ActLeftUp,    0},
+	{Qt::Key_3,          ActLeftDown,  0},
 };
 
 const Binding *FindBinding(const Binding *layout, size_t count, int key)
