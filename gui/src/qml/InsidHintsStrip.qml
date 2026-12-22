@@ -8,7 +8,7 @@ Rectangle {
     property string holdKey: "Tab"
     // △ is shown on G: G is the plain triangle (take, open, search…); F is only for getting in and out
     readonly property var items: [
-        ["#7fb0ff", "✕", "Пробел"], ["#ff86d6", "□", "E"], ["#ff6f6f", "○", "C"], ["#52d69a", "△", "G"],
+        ["#7fb0ff", "✕", "Пробел"], ["#ff86d6", "□", "E"], ["#ff6f6f", "○", "C"], ["#52d69a", "△", "F"],
         ["", "L1", "Caps"], ["", "R1", "Q"], ["", "L2", "ПКМ"], ["", "R2", "ЛКМ"]]
     readonly property real rowH: Math.round(22 * s)
     radius: Math.round(9 * s)
@@ -47,15 +47,6 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: Math.round(12 * strip.s)
-
-        // getting in and out of a vehicle: a soft accent, not a bright button
-        Row {
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Math.round(5 * strip.s)
-            Words { text: "Сесть / выйти"; color: "#ffc58f" }
-            Cap { label: "F"; border.color: Qt.rgba(1, 0.77, 0.56, 0.7) }
-        }
-        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: strip.rowH; color: Qt.rgba(1, 1, 1, 0.15) }
 
         Repeater {
             model: strip.items

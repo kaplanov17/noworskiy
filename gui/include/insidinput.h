@@ -36,6 +36,7 @@ class InsidInput : public QObject
 		void HoldButton(uint32_t button, bool down);
 		// While the game is being started for the player, their keys and mouse are ignored.
 		void SetLocked(bool locked);
+		void SetDriving(bool on);
 		bool Locked() const { return locked; }
 
 		ChiakiControllerState State() const { return state; }

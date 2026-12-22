@@ -2668,6 +2668,17 @@ void StreamSession::Event(ChiakiEvent *event)
 			break;
 		}
 		case CHIAKI_EVENT_TRIGGER_EFFECTS: {
+			// GTA VI makes L2 a pedal (feedback effect starting at 0xff 0x03) only while the player drives
+			// a vehicle; on foot L2 gets other effects (0xe0 / 0xc0 / 0x80 …), and "off" (0x05) comes with
+			// menus, the map, cutscenes and getting in or out — that one changes nothing.
+			if(insid_input && event->trigger_effects.type_left == 0x21)
+			{
+				const bool pedal = event->trigger_effects.left[0] == 0xff && event->trigger_effects.left[1] == 0x03;
+				QMetaObject::invokeMethod(this, [this, pedal]() {
+					if(insid_input)
+						insid_input->SetDriving(pedal);
+				});
+			}
 			if(ps5_trigger_intensity < 0)
 				return;
 			uint8_t type_left = event->trigger_effects.type_left;

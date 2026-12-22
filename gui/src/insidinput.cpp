@@ -49,8 +49,8 @@ const Binding foot_layout[] = {
 	{Qt::Key_Space,      ActButton,    CHIAKI_CONTROLLER_BUTTON_CROSS},    // jump / climb
 	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // melee
 	{Qt::Key_R,          ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // reload
-	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // enter / exit vehicle (also switches the layout)
-	{Qt::Key_G,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // △ without switching: trunk, medkit, pick up…
+	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // △: enter / exit vehicle, take, open…
+	{Qt::Key_G,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // △ as well (players got used to it)
 	{Qt::Key_Q,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // cover
 	{Qt::Key_CapsLock,   ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // weapon wheel
 #ifdef Q_OS_MACOS
@@ -75,7 +75,8 @@ const Binding foot_layout[] = {
 	{MOUSE_FORWARD,      ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT},
 };
 
-// Driving layer (switched by F when getting in or out, or by the 1 key). Keys not listed here keep their on-foot meaning.
+// Driving layer (switched by the game's trigger effects, see SetDriving, or by hand with the 1 key).
+// Keys not listed here keep their on-foot meaning.
 const Binding driving_layout[] = {
 	{Qt::Key_W,          ActR2,        0},                                 // gas
 	{Qt::Key_S,          ActL2,        0},                                 // brake / reverse
@@ -205,15 +206,6 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 	if(event->isAutoRepeat())
 		return true;
 
-	// F gets in or out of a vehicle: the triangle goes to the game as always, and the keys switch
-	// between on foot and vehicle at the same moment. The rest of the triangle's jobs are on G.
-	if(key == Qt::Key_F && press)
-	{
-		driving = !driving;
-		qInfo() << "INSID input: driving mode" << (driving ? "on" : "off") << "(F)";
-		emit DrivingModeChanged(driving);
-	}
-
 	if(key == Qt::Key_1)
 	{
 		// the 1 key switches between on foot and driving
@@ -308,6 +300,19 @@ void InsidInput::HoldButton(uint32_t button, bool down)
 		tap_buttons |= button;
 	else
 		tap_buttons &= ~button;
+	Rebuild();
+}
+
+// The game says through the controller's triggers whether the player is driving: on the gas pedal
+// it makes L2 and R2 feel like pedals. StreamSession reads that and calls this, so the keys switch
+// by themselves — after cutscenes, in water, on the map, when the game seats or drops the player.
+void InsidInput::SetDriving(bool on)
+{
+	if(driving == on)
+		return;
+	driving = on;
+	qInfo() << "INSID input: driving mode" << (driving ? "on" : "off") << "(game)";
+	emit DrivingModeChanged(driving);
 	Rebuild();
 }
 

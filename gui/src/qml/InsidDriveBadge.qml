@@ -24,7 +24,7 @@ Rectangle {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "·  персонаж идёт пешком, а клавиши не слушаются — нажмите"
+            text: "·  если перепуталось — нажмите"
             color: Qt.rgba(1, 1, 1, 0.6)
             font.pixelSize: Math.round(11 * badge.s)
         }
