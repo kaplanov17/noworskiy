@@ -59,8 +59,8 @@ const Binding foot_layout[] = {
 #endif
 	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // crouch / stealth
 	{Qt::Key_X,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},       // look back
-	{Qt::Key_V,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // camera
-	{Qt::Key_M,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // interaction menu (hold)
+	{Qt::Key_M,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // touchpad: map / menu
+	// V is handled in HandleKey: one press holds the touchpad for 2 s = put the vehicle back on the road
 	{Qt::Key_Escape,     ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},  // pause
 	{Qt::Key_P,          ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},
 	{Qt::Key_T,          ActButton,    CHIAKI_CONTROLLER_BUTTON_DPAD_UP},  // phone (on foot and in a vehicle)
@@ -220,6 +220,22 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 			qInfo() << "INSID input: driving mode" << (driving ? "on" : "off");
 			emit DrivingModeChanged(driving);
 			Rebuild();
+		}
+		return true;
+	}
+
+	// V: the long touchpad press that puts a vehicle back on the road. One tap is enough,
+	// the touchpad is held for the player.
+	if(key == Qt::Key_V)
+	{
+		if(press && !touchpad_long)
+		{
+			touchpad_long = true;
+			HoldButton(CHIAKI_CONTROLLER_BUTTON_TOUCHPAD, true);
+			QTimer::singleShot(2000, this, [this]() {
+				touchpad_long = false;
+				HoldButton(CHIAKI_CONTROLLER_BUTTON_TOUCHPAD, false);
+			});
 		}
 		return true;
 	}

@@ -49,6 +49,7 @@ class InsidInput : public QObject
 		Settings *settings;
 		QSet<int> held;
 		bool driving = false;
+		bool touchpad_long = false;    // V is holding the touchpad right now
 
 		// mouse movement of the last few milliseconds: the camera speed is their average,
 		// so it does not flicker between "moving" and "still" between two mouse reports
