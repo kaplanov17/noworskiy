@@ -6,7 +6,7 @@ name: Build INSID for Mac (Apple Silicon)
 
 on:
   push:
-    branches: [insid, insid-mac, insid-next]
+    branches: [insid, insid-mac]   # not insid-next: test builds are Windows-only, the Mac servers are scarce
     paths-ignore:
       - '**.md'
   workflow_dispatch:
