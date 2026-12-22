@@ -39,6 +39,9 @@ class InsidInput : public QObject
 		void SetDriving(bool on);
 		// the controller's light bar: red and blue in turn = a police chase
 		void NoteLightBar(int r, int g, int b);
+		// a trigger effect from the game; "active" = anything but "off" on either trigger, i.e. the
+		// game is being played, so no pause menu or map can be open
+		void NoteTriggerEffect(bool active);
 
 		bool Locked() const { return locked; }
 
@@ -62,6 +65,8 @@ class InsidInput : public QObject
 		// the game's pause menu or map is open (Esc, P or M opened it): F / G there are menu buttons,
 		// not getting in or out, so they leave the keys alone
 		bool menu_open = false;
+		// the map (M) is open: in a vehicle the on-foot keys apply there (WASD move the cursor, mouse zooms)
+		bool map_open = false;
 		bool touchpad_long = false;    // V is holding the touchpad right now
 
 		// mouse movement of the last few milliseconds: the camera speed is their average,

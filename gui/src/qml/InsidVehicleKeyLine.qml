@@ -20,7 +20,7 @@ Flow {
 
     Words { text: "В машину и лодку садитесь как обычно —" }
     Words { text: "управление переключится само." }
-    Words { text: "Выйти — F или G." }
+    Words { text: "Выйти — F." }
     Words { text: "Если клавиатура не работает —" }
     InsidKeycap {
         label: "F"

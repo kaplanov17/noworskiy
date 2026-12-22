@@ -50,7 +50,6 @@ const Binding foot_layout[] = {
 	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // melee
 	{Qt::Key_R,          ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // reload
 	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // △: enter / exit vehicle, take, open…
-	{Qt::Key_G,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // △ as well (players got used to it)
 	{Qt::Key_Q,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // cover
 	{Qt::Key_CapsLock,   ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // weapon wheel
 #ifdef Q_OS_MACOS
@@ -212,21 +211,31 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 	if(!chase_clock.isValid())
 		chase_clock.start();
 	// the pause menu and the map: Esc / P / M open and close them, Backspace and Enter leave them
-	if(press && (key == Qt::Key_Escape || key == Qt::Key_P || key == Qt::Key_M))
+	if(press && key == Qt::Key_M)
+	{
 		menu_open = !menu_open;
-	else if(press && (key == Qt::Key_Backspace || key == Qt::Key_Return || key == Qt::Key_Enter))
+		map_open = menu_open;
+	}
+	else if(press && (key == Qt::Key_Escape || key == Qt::Key_P))
+	{
+		menu_open = !menu_open;
+		map_open = false;
+	}
+	else if(press && key == Qt::Key_Backspace)
+		menu_open = map_open = false;
+	else if(press && (key == Qt::Key_Return || key == Qt::Key_Enter) && !map_open)
 		menu_open = false;
 
-	if((key == Qt::Key_F || key == Qt::Key_G) && press && menu_open)
+	if(key == Qt::Key_F && press && menu_open)
 		; // a menu button, the keys stay as they are
-	else if((key == Qt::Key_F || key == Qt::Key_G) && press && driving)
+	else if(key == Qt::Key_F && press && driving)
 	{
 		driving = false;
 		last_exit = chase_clock.elapsed();
 		qInfo() << "INSID input: driving mode off (F/G)";
 		emit DrivingModeChanged(driving);
 	}
-	else if((key == Qt::Key_F || key == Qt::Key_G) && press && !driving && InChase()
+	else if(key == Qt::Key_F && press && !driving && InChase()
 		&& chase_clock.elapsed() - last_exit > 2000)
 	{
 		// (not within 2 s of getting out: a second F while climbing out is not a new car)
@@ -305,7 +314,10 @@ void InsidInput::TapButton(uint32_t button)
 {
 	// a short Esc comes here (not through HandleKey): it opens or closes the pause menu
 	if(button == CHIAKI_CONTROLLER_BUTTON_OPTIONS)
+	{
 		menu_open = !menu_open;
+		map_open = false;   // Esc on the map closes it
+	}
 	tap_buttons |= button;
 	Rebuild();
 	QTimer::singleShot(120, this, [this, button]() {
@@ -334,6 +346,20 @@ void InsidInput::SetDriving(bool on)
 	qInfo() << "INSID input: driving mode" << (driving ? "on" : "off") << "(game)";
 	emit DrivingModeChanged(driving);
 	Rebuild();
+}
+
+void InsidInput::NoteTriggerEffect(bool active)
+{
+	// menus and the map switch the triggers off; anything else means the game is back in play,
+	// so a menu INSID still thought open (closed some other way) is forgotten here
+	if(!active)
+		return;
+	menu_open = false;
+	if(map_open)
+	{
+		map_open = false;
+		Rebuild();
+	}
 }
 
 void InsidInput::NoteLightBar(int r, int g, int b)
@@ -377,7 +403,7 @@ void InsidInput::Rebuild()
 	for(int key : held)
 	{
 		const Binding *b = nullptr;
-		if(driving)
+		if(driving && !map_open)
 			b = FindBinding(driving_layout, sizeof(driving_layout) / sizeof(driving_layout[0]), key);
 		if(!b)
 			b = FindBinding(foot_layout, sizeof(foot_layout) / sizeof(foot_layout[0]), key);

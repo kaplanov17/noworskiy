@@ -2679,6 +2679,14 @@ void StreamSession::Event(ChiakiEvent *event)
 			// GTA VI makes L2 a pedal (feedback effect starting at 0xff 0x03) only while the player drives
 			// a vehicle; on foot L2 gets other effects (0xe0 / 0xc0 / 0x80 …), and "off" (0x05) comes with
 			// menus, the map, cutscenes and getting in or out — that one changes nothing.
+			if(insid_input)
+			{
+				const bool active = event->trigger_effects.type_left != 0x05 || event->trigger_effects.type_right != 0x05;
+				QMetaObject::invokeMethod(this, [this, active]() {
+					if(insid_input)
+						insid_input->NoteTriggerEffect(active);
+				});
+			}
 			if(insid_input && event->trigger_effects.type_left == 0x21)
 			{
 				// only the pedal is trusted: inside a vehicle the game also sends the on-foot effects at times,
