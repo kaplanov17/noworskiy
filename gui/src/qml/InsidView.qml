@@ -879,7 +879,7 @@ Item {
     }
 
     Timer {
-        interval: 15000
+        interval: 1000
         running: view.visible
         repeat: true
         onTriggered: view.nowTs = Date.now() / 1000 + view.skew

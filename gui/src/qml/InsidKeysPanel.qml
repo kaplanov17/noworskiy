@@ -26,7 +26,9 @@ Item {
     readonly property int panelWidth: Math.max(400, Math.round((separateMode ? windowWidth : width) * 0.24))
     readonly property int tabWidth: 38     // about the size of a mouse cursor (a few px hide behind the edge)
     readonly property int tabHeight: 30
-    readonly property bool tabShown: !tabClosed && !open && !blocked && Chiaki.session !== null
+    // the little W A S D tab at the right edge is gone: the cursor is hidden in a game, so it could not be clicked;
+    // F1 opens the panel
+    readonly property bool tabShown: false
 
     function show() {
         if (open || blocked)

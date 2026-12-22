@@ -65,15 +65,15 @@ Item {
     InsidDriveBadge {
         visible: !hints.separateMode && hints.badgeShown
         s: hints.s
-        x: Math.round(18 * hints.s)
-        y: parent.height - height - Math.round(18 * hints.s) - (hints.stripShown ? Math.round(48 * hints.s) : 0)
+        x: Math.round(10 * hints.s)
+        y: parent.height - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0)
     }
     InsidHintsStrip {
         visible: !hints.separateMode && hints.stripShown
         s: hints.s
         holdKey: hints.holdKey
-        x: Math.round(18 * hints.s)
-        y: parent.height - height - Math.round(18 * hints.s)
+        x: Math.round(10 * hints.s)
+        y: parent.height - height - Math.round(6 * hints.s)
     }
     InsidHintsCard {
         visible: !hints.separateMode && hints.cardShown
@@ -93,8 +93,8 @@ Item {
         transientParent: hints.hostWindow
         width: winStrip.width
         height: winStrip.height
-        x: hints.windowX + Math.round(18 * hints.s)
-        y: hints.windowY + hints.windowHeight - height - Math.round(18 * hints.s)
+        x: hints.windowX + Math.round(10 * hints.s)
+        y: hints.windowY + hints.windowHeight - height - Math.round(6 * hints.s)
         InsidHintsStrip { id: winStrip; s: hints.s; holdKey: hints.holdKey }
     }
     Window {
@@ -105,8 +105,8 @@ Item {
         transientParent: hints.hostWindow
         width: winBadge.width
         height: winBadge.height
-        x: hints.windowX + Math.round(18 * hints.s)
-        y: hints.windowY + hints.windowHeight - height - Math.round(18 * hints.s) - (hints.stripShown ? Math.round(48 * hints.s) : 0)
+        x: hints.windowX + Math.round(10 * hints.s)
+        y: hints.windowY + hints.windowHeight - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0)
         InsidDriveBadge { id: winBadge; s: hints.s }
     }
     Window {

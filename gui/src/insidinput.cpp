@@ -89,6 +89,9 @@ const Binding driving_layout[] = {
 	// planes and helicopters: the left stick also goes up and down (pitch). ↓ = pull back = nose up / take off
 	{Qt::Key_Up,         ActLeftUp,    0},
 	{Qt::Key_Down,       ActLeftDown,  0},
+	// ← → tilt (roll) a plane like A / D; in a car they steer like A / D
+	{Qt::Key_Left,       ActLeftLeft,  0},
+	{Qt::Key_Right,      ActLeftRight, 0},
 };
 
 const Binding *FindBinding(const Binding *layout, size_t count, int key)
