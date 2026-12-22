@@ -209,10 +209,12 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 
 	// F is △ for the game; if the vehicle keys are on while the player walks (the badge says so),
 	// F also puts the keys back to on foot. Getting in is caught by the game's pedal signal.
-	if(key == Qt::Key_F && press)
+	// F and G are both △. Getting in switches the keys by itself (the game's pedal signal);
+	// in a vehicle △ gets out, so F or G there puts the keys back to on foot.
+	if((key == Qt::Key_F || key == Qt::Key_G) && press && driving)
 	{
-		driving = !driving;
-		qInfo() << "INSID input: driving mode" << (driving ? "on" : "off") << "(F)";
+		driving = false;
+		qInfo() << "INSID input: driving mode off (F/G)";
 		emit DrivingModeChanged(driving);
 	}
 
