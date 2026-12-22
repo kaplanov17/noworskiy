@@ -216,19 +216,6 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 		emit DrivingModeChanged(driving);
 	}
 
-	if(key == Qt::Key_1)
-	{
-		// the 1 key switches between on foot and driving
-		if(press)
-		{
-			driving = !driving;
-			qInfo() << "INSID input: driving mode" << (driving ? "on" : "off");
-			emit DrivingModeChanged(driving);
-			Rebuild();
-		}
-		return true;
-	}
-
 	// V: the long touchpad press that puts a vehicle back on the road. One tap is enough,
 	// the touchpad is held for the player.
 	if(key == Qt::Key_V)

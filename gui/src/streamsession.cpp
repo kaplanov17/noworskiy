@@ -2677,10 +2677,10 @@ void StreamSession::Event(ChiakiEvent *event)
 				// so leaving the vehicle stays on F
 				// cars and boats: both triggers get the same plain pedal (ff 03, nothing else). Aiming some
 				// weapons on foot sends a look-alike on L2 (ff 03 … 01) with R2 type 25 — that one is not a vehicle.
-				const uint8_t *l = event->trigger_effects.left, *r = event->trigger_effects.right;
-				const bool pedal = event->trigger_effects.type_right == 0x21
-					&& l[0] == 0xff && l[1] == 0x03 && r[0] == 0xff && r[1] == 0x03
-					&& l[5] == 0 && r[5] == 0;
+				// (0.35–0.39 also demanded the same on R2, and some cars did not switch: only L2 is checked again)
+				const uint8_t *l = event->trigger_effects.left;
+				const bool pedal = l[0] == 0xff && l[1] == 0x03 && l[5] == 0
+					&& event->trigger_effects.type_right != 0x25;
 				if(pedal)
 					QMetaObject::invokeMethod(this, [this]() {
 						if(insid_input)
