@@ -59,6 +59,7 @@ const Binding foot_layout[] = {
 #endif
 	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // crouch / stealth
 	{Qt::Key_X,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},       // look back
+	{Qt::Key_Z,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3 | CHIAKI_CONTROLLER_BUTTON_R3}, // super ability (L3 + R3 together)
 	{Qt::Key_M,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // touchpad: map / menu
 	// V is handled in HandleKey: one press holds the touchpad for 2 s = put the vehicle back on the road
 	{Qt::Key_Escape,     ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},  // pause
@@ -205,6 +206,15 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 
 	if(event->isAutoRepeat())
 		return true;
+
+	// F is △ for the game; if the vehicle keys are on while the player walks (the badge says so),
+	// F also puts the keys back to on foot. Getting in is caught by the game's pedal signal.
+	if(key == Qt::Key_F && press && driving)
+	{
+		driving = false;
+		qInfo() << "INSID input: driving mode off (F)";
+		emit DrivingModeChanged(driving);
+	}
 
 	if(key == Qt::Key_1)
 	{

@@ -19,9 +19,9 @@ Flow {
     }
 
     Words { text: "За рулём управление переключается само." }
-    Words { text: "Если перепуталось —" }
+    Words { text: "Если клавиатура не работает —" }
     InsidKeycap {
-        label: "1"
+        label: "F"
         s: line.s
         fontSize: line.fontSize * 1.1
         y: Math.round(1 * line.s)

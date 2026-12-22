@@ -24,13 +24,13 @@ Rectangle {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "·  если перепуталось — нажмите"
+            text: "·  если клавиатура не работает — нажмите"
             color: Qt.rgba(1, 1, 1, 0.6)
             font.pixelSize: Math.round(11 * badge.s)
         }
         InsidKeycap {
             anchors.verticalCenter: parent.verticalCenter
-            label: "1"
+            label: "F"
             s: badge.s * 0.75
             fontSize: 12 * badge.s
         }
