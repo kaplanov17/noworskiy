@@ -215,6 +215,13 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 		qInfo() << "INSID input: driving mode off (F/G)";
 		emit DrivingModeChanged(driving);
 	}
+	else if((key == Qt::Key_F || key == Qt::Key_G) && press && !driving && InChase())
+	{
+		// police chase: no pedal signal from the game, so getting in with F / G switches the keys
+		driving = true;
+		qInfo() << "INSID input: driving mode on (F/G in a police chase)";
+		emit DrivingModeChanged(driving);
+	}
 
 	// V: the long touchpad press that puts a vehicle back on the road. One tap is enough,
 	// the touchpad is held for the player.
@@ -311,6 +318,26 @@ void InsidInput::SetDriving(bool on)
 	qInfo() << "INSID input: driving mode" << (driving ? "on" : "off") << "(game)";
 	emit DrivingModeChanged(driving);
 	Rebuild();
+}
+
+void InsidInput::NoteLightBar(int r, int g, int b)
+{
+	if(!chase_clock.isValid())
+		chase_clock.start();
+	const qint64 now = chase_clock.elapsed();
+	if(r > 200 && g < 60 && b < 60)
+		chase_red = now;
+	else if(b > 200 && r < 60 && g < 60)
+		chase_blue = now;
+}
+
+bool InsidInput::InChase() const
+{
+	if(!chase_clock.isValid())
+		return false;
+	// the light bar flips about every 0.7 s in a chase: both colours seen in the last 3 seconds
+	const qint64 now = chase_clock.elapsed();
+	return now - chase_red < 3000 && now - chase_blue < 3000;
 }
 
 void InsidInput::SetLocked(bool lock)

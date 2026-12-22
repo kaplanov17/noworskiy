@@ -37,6 +37,8 @@ class InsidInput : public QObject
 		// While the game is being started for the player, their keys and mouse are ignored.
 		void SetLocked(bool locked);
 		void SetDriving(bool on);
+		// the controller's light bar: red and blue in turn = a police chase
+		void NoteLightBar(int r, int g, int b);
 		bool Locked() const { return locked; }
 
 		ChiakiControllerState State() const { return state; }
@@ -50,6 +52,11 @@ class InsidInput : public QObject
 		Settings *settings;
 		QSet<int> held;
 		bool driving = false;
+		// in a police chase the game turns the trigger effects off, so the pedal never comes:
+		// then F / G on foot switch to the vehicle keys themselves
+		QElapsedTimer chase_clock;
+		qint64 chase_red = -100000, chase_blue = -100000;
+		bool InChase() const;
 		bool touchpad_long = false;    // V is holding the touchpad right now
 
 		// mouse movement of the last few milliseconds: the camera speed is their average,

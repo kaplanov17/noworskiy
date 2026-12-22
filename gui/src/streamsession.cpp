@@ -2557,6 +2557,14 @@ void StreamSession::Event(ChiakiEvent *event)
 			break;
 		}
 		case CHIAKI_EVENT_LED_COLOR: {
+			if(insid_input)
+			{
+				const int lr = event->led_state[0], lg = event->led_state[1], lb = event->led_state[2];
+				QMetaObject::invokeMethod(this, [this, lr, lg, lb]() {
+					if(insid_input)
+						insid_input->NoteLightBar(lr, lg, lb);
+				});
+			}
 			memcpy(led_color, event->led_state, 3);
 			uint8_t led_state[3];
 			memcpy(led_state, led_color, 3);
