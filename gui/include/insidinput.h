@@ -42,6 +42,8 @@ class InsidInput : public QObject
 		// a trigger effect from the game; "active" = anything but "off" on either trigger, i.e. the
 		// game is being played, so no pause menu or map can be open
 		void NoteTriggerEffect(bool active);
+		// the left trigger's effect is "off" (true) or anything else; see l2_off
+		void NoteLeftTrigger(bool off);
 
 		bool Locked() const { return locked; }
 
@@ -67,6 +69,7 @@ class InsidInput : public QObject
 		bool menu_open = false;
 		// the map (M) is open: in a vehicle the on-foot keys apply there (WASD move the cursor, mouse zooms)
 		bool map_open = false;
+		QTimer *l2_off = nullptr;
 		bool touchpad_long = false;    // V is holding the touchpad right now
 
 		// mouse movement of the last few milliseconds: the camera speed is their average,

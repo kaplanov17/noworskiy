@@ -2682,9 +2682,19 @@ void StreamSession::Event(ChiakiEvent *event)
 			if(insid_input)
 			{
 				const bool active = event->trigger_effects.type_left != 0x05 || event->trigger_effects.type_right != 0x05;
-				QMetaObject::invokeMethod(this, [this, active]() {
-					if(insid_input)
-						insid_input->NoteTriggerEffect(active);
+				const bool l2_off = event->trigger_effects.type_left == 0x05;
+				// the brake of a car while driving: c0 03 00 00 44 09 on L2 — seen only in cars, also when the
+				// pedal did not come on getting in (a mission seating the player)
+				const uint8_t *cl = event->trigger_effects.left;
+				const bool car_brake = event->trigger_effects.type_left == 0x21 && cl[0] == 0xc0 && cl[1] == 0x03
+					&& cl[4] == 0x44 && cl[5] == 0x09;
+				QMetaObject::invokeMethod(this, [this, active, l2_off, car_brake]() {
+					if(!insid_input)
+						return;
+					insid_input->NoteTriggerEffect(active);
+					if(car_brake)
+						insid_input->SetDriving(true);
+					insid_input->NoteLeftTrigger(l2_off);
 				});
 			}
 			if(insid_input && event->trigger_effects.type_left == 0x21)

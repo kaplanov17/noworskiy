@@ -58,7 +58,6 @@ const Binding foot_layout[] = {
 #endif
 	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // crouch / stealth
 	{Qt::Key_X,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},       // look back
-	{Qt::Key_Z,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3 | CHIAKI_CONTROLLER_BUTTON_R3}, // super ability (L3 + R3 together)
 	{Qt::Key_M,          ActButton,    CHIAKI_CONTROLLER_BUTTON_TOUCHPAD}, // touchpad: map / menu
 	// V is handled in HandleKey: one press holds the touchpad for 2 s = put the vehicle back on the road
 	{Qt::Key_Escape,     ActButton,    CHIAKI_CONTROLLER_BUTTON_OPTIONS},  // pause
@@ -138,6 +137,18 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 	chiaki_controller_state_set_idle(&state);
 
 	clock.start();
+	l2_off = new QTimer(this);
+	l2_off->setSingleShot(true);
+	l2_off->setInterval(3000);
+	connect(l2_off, &QTimer::timeout, this, [this]() {
+		// in a chase the game switches every trigger effect off, and a menu does too: not a sign there
+		if(!driving || menu_open || InChase())
+			return;
+		driving = false;
+		qInfo() << "INSID input: driving mode off (the game switched the brake off: cutscene or out of the vehicle)";
+		emit DrivingModeChanged(driving);
+		Rebuild();
+	});
 	tick_timer = new QTimer(this);
 	tick_timer->setTimerType(Qt::PreciseTimer);
 	tick_timer->setInterval(4);
@@ -203,6 +214,15 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 
 	if(event->isAutoRepeat())
 		return true;
+
+	// Z: the super ability is a short click of both sticks, as on a controller. Holding L3 down
+	// while moving reads as sprinting and switches the ability off, so Z never holds them.
+	if(key == Qt::Key_Z)
+	{
+		if(press)
+			TapButton(CHIAKI_CONTROLLER_BUTTON_L3 | CHIAKI_CONTROLLER_BUTTON_R3);
+		return true;
+	}
 
 	// F is △ for the game; if the vehicle keys are on while the player walks (the badge says so),
 	// F also puts the keys back to on foot. Getting in is caught by the game's pedal signal.
@@ -346,6 +366,19 @@ void InsidInput::SetDriving(bool on)
 	qInfo() << "INSID input: driving mode" << (driving ? "on" : "off") << "(game)";
 	emit DrivingModeChanged(driving);
 	Rebuild();
+}
+
+void InsidInput::NoteLeftTrigger(bool off)
+{
+	// in a vehicle the game keeps L2 tight (the brake) the whole time; a cutscene, a death or the game
+	// putting the player out switches it off. 3 s off with no menu or map open = on foot again.
+	if(!driving || !off)
+	{
+		l2_off->stop();
+		return;
+	}
+	if(!l2_off->isActive())
+		l2_off->start();
 }
 
 void InsidInput::NoteTriggerEffect(bool active)
