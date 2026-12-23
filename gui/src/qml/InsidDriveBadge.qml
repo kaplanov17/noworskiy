@@ -17,14 +17,14 @@ Rectangle {
         spacing: Math.round(8 * badge.s)
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "Управление для транспорта"
+            text: "Если клавиатура не работает"
             color: "#ffc58f"
             font.pixelSize: Math.round(12 * badge.s)
             font.weight: Font.DemiBold
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "·  если клавиатура не работает — нажмите"
+            text: "— нажмите"
             color: Qt.rgba(1, 1, 1, 0.6)
             font.pixelSize: Math.round(11 * badge.s)
         }

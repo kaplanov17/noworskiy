@@ -67,7 +67,8 @@ Item {
         visible: !hints.separateMode && hints.badgeShown
         s: hints.s
         x: parent.width - width - Math.round(10 * hints.s)
-        y: parent.height - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0)
+        // well above the bar: the game's phone calls and notices pop up in this corner
+        y: parent.height - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0) - Math.round(120 * hints.s)
     }
     InsidHintsStrip {
         visible: !hints.separateMode && hints.stripShown
@@ -107,7 +108,7 @@ Item {
         width: winBadge.width
         height: winBadge.height
         x: hints.windowX + hints.windowWidth - width - Math.round(10 * hints.s)
-        y: hints.windowY + hints.windowHeight - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0)
+        y: hints.windowY + hints.windowHeight - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0) - Math.round(120 * hints.s)
         InsidDriveBadge { id: winBadge; s: hints.s }
     }
     Window {
