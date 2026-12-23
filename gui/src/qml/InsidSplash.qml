@@ -93,7 +93,7 @@ Item {
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: splash.highlight !== "" || splash.vehicleHint
-            width: splash.vehicleHint ? Math.min(splash.width - 80, 900) : Math.min(splash.width - 80, hlText.implicitWidth + 44)
+            width: splash.vehicleHint ? Math.min(splash.width - 80, 470) : Math.min(splash.width - 80, hlText.implicitWidth + 44)
             height: (splash.vehicleHint ? splashLine.height : hlText.implicitHeight) + 26
             radius: 16
             gradient: Gradient {
@@ -104,6 +104,7 @@ Item {
             InsidVehicleKeyLine {
                 id: splashLine
                 visible: splash.vehicleHint
+                stuckOnly: true
                 x: 22
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 44

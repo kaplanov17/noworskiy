@@ -7,6 +7,7 @@ Flow {
     property real fontSize: 15
     property real s: 1
     property bool compact: false
+    property bool stuckOnly: false   // the loading screen: just "keyboard not working — press F"
     property color textColor: "white"
     spacing: Math.round(6 * s)
 
@@ -18,10 +19,10 @@ Flow {
         font.weight: Font.DemiBold
     }
 
-    Words { text: "В машину и лодку садитесь как обычно —" }
-    Words { text: "управление переключится само." }
-    Words { text: "Выйти — F." }
-    Words { text: "Если клавиатура не работает —" }
+    Words { visible: !line.stuckOnly; text: "В машину и лодку садитесь как обычно —" }
+    Words { visible: !line.stuckOnly; text: "управление переключится само." }
+    Words { visible: !line.stuckOnly; text: "Выйти — F." }
+    Words { text: "Если клавиатура не работает, нажмите" }
     InsidKeycap {
         label: "F"
         s: line.s
