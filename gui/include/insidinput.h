@@ -47,6 +47,9 @@ class InsidInput : public QObject
 		// a car's brake feel on L2: switch to the car keys, but not in the first seconds after getting out
 		// with F (the game still sends it while the player climbs out)
 		void NoteCarBrake();
+		// the first trigger effect after a cutscene that took the car keys away: R2's gas feel alone
+		// (L2 off, R2 80 00 …) is what the game sends when the cutscene leaves the player at the wheel
+		void NoteAfterCutscene(bool gas_only);
 
 		bool Locked() const { return locked; }
 
@@ -67,6 +70,7 @@ class InsidInput : public QObject
 		qint64 chase_red = -100000, chase_blue = -100000;
 		bool InChase() const;
 		qint64 last_exit = -100000;
+		qint64 cutscene_drop = -1;	// when a cutscene switched the car keys off (-1: not waiting)
 		// the game's pause menu or map is open (Esc, P or M opened it): F / G there are menu buttons,
 		// not getting in or out, so they leave the keys alone
 		bool menu_open = false;

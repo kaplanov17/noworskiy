@@ -145,6 +145,9 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 		if(!driving || menu_open || InChase())
 			return;
 		driving = false;
+		if(!chase_clock.isValid())
+			chase_clock.start();
+		cutscene_drop = chase_clock.elapsed();
 		qInfo() << "INSID input: driving mode off (the game switched the brake off: cutscene or out of the vehicle)";
 		emit DrivingModeChanged(driving);
 		Rebuild();
@@ -246,6 +249,8 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 	else if(press && (key == Qt::Key_Return || key == Qt::Key_Enter) && !map_open)
 		menu_open = false;
 
+	if(key == Qt::Key_F && press)
+		cutscene_drop = -1;	// the player decides now
 	if(key == Qt::Key_F && press && menu_open)
 		; // a menu button, the keys stay as they are
 	else if(key == Qt::Key_F && press && driving)
@@ -363,6 +368,7 @@ void InsidInput::SetDriving(bool on)
 	if(driving == on)
 		return;
 	driving = on;
+	cutscene_drop = -1;
 	qInfo() << "INSID input: driving mode" << (driving ? "on" : "off") << "(game)";
 	emit DrivingModeChanged(driving);
 	Rebuild();
@@ -377,6 +383,19 @@ void InsidInput::NoteCarBrake()
 	if(chase_clock.elapsed() - last_exit < 3000)
 		return;
 	SetDriving(true);
+}
+
+void InsidInput::NoteAfterCutscene(bool gas_only)
+{
+	if(cutscene_drop < 0)
+		return;
+	const qint64 since = chase_clock.elapsed() - cutscene_drop;
+	cutscene_drop = -1;	// only the first signal after the cutscene counts
+	if(gas_only && !driving && since < 90000)
+	{
+		qInfo() << "INSID input: back at the wheel after a cutscene";
+		SetDriving(true);
+	}
 }
 
 void InsidInput::NoteLeftTrigger(bool off)

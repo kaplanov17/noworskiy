@@ -2692,10 +2692,17 @@ void StreamSession::Event(ChiakiEvent *event)
 				const uint8_t *cl = event->trigger_effects.left;
 				const bool car_brake = event->trigger_effects.type_left == 0x21 && cl[1] == 0x03 && cl[2] == 0 && cl[3] == 0
 					&& ((cl[0] == 0xc0 && cl[4] == 0x44 && cl[5] == 0x09) || (cl[0] == 0x80 && cl[4] == 0x20 && cl[5] == 0));
-				QMetaObject::invokeMethod(this, [this, active, l2_off, car_brake]() {
+				// R2's gas feel alone, L2 off: the first thing the game sent when a cutscene ended
+				// with the player at the wheel (both recordings, 23.12)
+				const uint8_t *cr = event->trigger_effects.right;
+				const bool gas_only = event->trigger_effects.type_left == 0x05 && event->trigger_effects.type_right == 0x21
+					&& cr[0] == 0x80 && cr[1] == 0 && cr[2] == 0 && cr[3] == 0 && cr[4] == 0 && cr[5] == 0;
+				QMetaObject::invokeMethod(this, [this, active, l2_off, car_brake, gas_only]() {
 					if(!insid_input)
 						return;
 					insid_input->NoteTriggerEffect(active);
+					if(active)
+						insid_input->NoteAfterCutscene(gas_only);
 					if(car_brake)
 						insid_input->NoteCarBrake();
 					insid_input->NoteLeftTrigger(l2_off);
