@@ -82,6 +82,12 @@ class InsidInput : public QObject
 		bool map_open = false;
 		QTimer *l2_off = nullptr;
 		QTimer *gas_hold = nullptr;
+		// after a cutscene or a failed mission the game may say nothing at all, even with the player at the wheel
+		// (starting again from a checkpoint): W held for 1.5 s then makes INSID touch the brake once (L2, 0.1 s).
+		// In a car the game answers with the brake's feel and the car keys come on; on foot it is a short aim.
+		QTimer *w_probe = nullptr;
+		qint64 probed_drop = -2;	// the cutscene_drop that already had its brake touch
+		bool tap_l2 = false;
 		bool touchpad_long = false;    // V is holding the touchpad right now
 
 		// mouse movement of the last few milliseconds: the camera speed is their average,

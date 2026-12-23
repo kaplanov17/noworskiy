@@ -150,6 +150,23 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 		SetDriving(true);
 	});
 
+	w_probe = new QTimer(this);
+	w_probe->setSingleShot(true);
+	w_probe->setInterval(1500);
+	connect(w_probe, &QTimer::timeout, this, [this]() {
+		if(driving || menu_open || map_open || cutscene_drop < 0 || probed_drop == cutscene_drop
+				|| !held.contains(Qt::Key_W))
+			return;
+		probed_drop = cutscene_drop;
+		qInfo() << "INSID input: W held after a cutscene with no word from the game: touching the brake once";
+		tap_l2 = true;
+		Rebuild();
+		QTimer::singleShot(100, this, [this]() {
+			tap_l2 = false;
+			Rebuild();
+		});
+	});
+
 	l2_off = new QTimer(this);
 	l2_off->setSingleShot(true);
 	l2_off->setInterval(3000);
@@ -303,6 +320,16 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 		held.insert(key);
 	else
 		held.remove(key);
+	if(key == Qt::Key_W)
+	{
+		if(press && !driving && cutscene_drop >= 0 && probed_drop != cutscene_drop)
+		{
+			if(!w_probe->isActive())
+				w_probe->start();
+		}
+		else if(!press)
+			w_probe->stop();
+	}
 	Rebuild();
 	return true;
 }
@@ -487,6 +514,8 @@ void InsidInput::Rebuild()
 	ChiakiControllerState s;
 	chiaki_controller_state_set_idle(&s);
 	s.buttons |= tap_buttons;
+	if(tap_l2)
+		s.l2_state = 0xff;
 	bool up = false, down = false, left = false, right = false;
 
 	for(int key : held)
