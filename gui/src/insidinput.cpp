@@ -389,9 +389,10 @@ void InsidInput::NoteAfterCutscene(bool gas_only)
 {
 	if(cutscene_drop < 0)
 		return;
-	const qint64 since = chase_clock.elapsed() - cutscene_drop;
 	cutscene_drop = -1;	// only the first signal after the cutscene counts
-	if(gas_only && !driving && since < 90000)
+	// no time limit: a cutscene can last minutes (the one with Arnold at the radar station, 23.12: ~1.5 min;
+	// 0.47 gave up after 90 s and the keys stayed on foot in the truck)
+	if(gas_only && !driving)
 	{
 		qInfo() << "INSID input: back at the wheel after a cutscene";
 		SetDriving(true);

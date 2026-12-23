@@ -47,7 +47,7 @@ class InsidInput : public QObject
 		// a car's brake feel on L2: switch to the car keys, but not in the first seconds after getting out
 		// with F (the game still sends it while the player climbs out)
 		void NoteCarBrake();
-		// the first trigger effect after a cutscene that took the car keys away: R2's gas feel alone
+		// the first trigger effect after a cutscene that took the car keys away (however long it was): R2's gas feel alone
 		// (L2 off, R2 80 00 …) is what the game sends when the cutscene leaves the player at the wheel
 		void NoteAfterCutscene(bool gas_only);
 
