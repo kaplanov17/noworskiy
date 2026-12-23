@@ -2703,6 +2703,7 @@ void StreamSession::Event(ChiakiEvent *event)
 					insid_input->NoteTriggerEffect(active);
 					if(active)
 						insid_input->NoteAfterCutscene(gas_only);
+					insid_input->NoteGasAlone(gas_only);
 					if(car_brake)
 						insid_input->NoteCarBrake();
 					insid_input->NoteLeftTrigger(l2_off);

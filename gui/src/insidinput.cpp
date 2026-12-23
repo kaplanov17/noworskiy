@@ -137,6 +137,19 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 	chiaki_controller_state_set_idle(&state);
 
 	clock.start();
+	gas_hold = new QTimer(this);
+	gas_hold->setSingleShot(true);
+	gas_hold->setInterval(2000);
+	connect(gas_hold, &QTimer::timeout, this, [this]() {
+		if(driving)
+			return;
+		// not right after getting out with F: the game still sends the car's feel for a moment
+		if(chase_clock.isValid() && chase_clock.elapsed() - last_exit < 3000)
+			return;
+		qInfo() << "INSID input: driving mode on (the gas feel stayed on R2: at the wheel)";
+		SetDriving(true);
+	});
+
 	l2_off = new QTimer(this);
 	l2_off->setSingleShot(true);
 	l2_off->setInterval(3000);
@@ -397,6 +410,17 @@ void InsidInput::NoteAfterCutscene(bool gas_only)
 		qInfo() << "INSID input: back at the wheel after a cutscene";
 		SetDriving(true);
 	}
+}
+
+void InsidInput::NoteGasAlone(bool gas_only)
+{
+	if(!gas_only || driving)
+	{
+		gas_hold->stop();
+		return;
+	}
+	if(!gas_hold->isActive())
+		gas_hold->start();
 }
 
 void InsidInput::NoteLeftTrigger(bool off)

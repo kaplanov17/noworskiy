@@ -50,6 +50,10 @@ class InsidInput : public QObject
 		// the first trigger effect after a cutscene that took the car keys away (however long it was): R2's gas feel alone
 		// (L2 off, R2 80 00 …) is what the game sends when the cutscene leaves the player at the wheel
 		void NoteAfterCutscene(bool gas_only);
+		// every trigger effect: R2's gas feel alone (L2 off) that stays for 2 s while the keys are on foot =
+		// the player is at the wheel. Seen on getting in without the pedal (a mission pickup, getting in
+		// with a gun in hand) and after starting again from a checkpoint in a car.
+		void NoteGasAlone(bool gas_only);
 
 		bool Locked() const { return locked; }
 
@@ -77,6 +81,7 @@ class InsidInput : public QObject
 		// the map (M) is open: in a vehicle the on-foot keys apply there (WASD move the cursor, mouse zooms)
 		bool map_open = false;
 		QTimer *l2_off = nullptr;
+		QTimer *gas_hold = nullptr;
 		bool touchpad_long = false;    // V is holding the touchpad right now
 
 		// mouse movement of the last few milliseconds: the camera speed is their average,
