@@ -2687,15 +2687,17 @@ void StreamSession::Event(ChiakiEvent *event)
 				const bool l2_off = event->trigger_effects.type_left == 0x05 && event->trigger_effects.type_right == 0x05;
 				// the brake of a car while driving: c0 03 00 00 44 09 on L2 — seen only in cars, also when the
 				// pedal did not come on getting in (a mission seating the player)
+				// and the brake's usual feel (80 03 00 00 20) — both seen only in cars in all the recordings;
+				// after a cutscene that leaves the player at the wheel it is the first thing the game sends
 				const uint8_t *cl = event->trigger_effects.left;
-				const bool car_brake = event->trigger_effects.type_left == 0x21 && cl[0] == 0xc0 && cl[1] == 0x03
-					&& cl[4] == 0x44 && cl[5] == 0x09;
+				const bool car_brake = event->trigger_effects.type_left == 0x21 && cl[1] == 0x03 && cl[2] == 0 && cl[3] == 0
+					&& ((cl[0] == 0xc0 && cl[4] == 0x44 && cl[5] == 0x09) || (cl[0] == 0x80 && cl[4] == 0x20 && cl[5] == 0));
 				QMetaObject::invokeMethod(this, [this, active, l2_off, car_brake]() {
 					if(!insid_input)
 						return;
 					insid_input->NoteTriggerEffect(active);
 					if(car_brake)
-						insid_input->SetDriving(true);
+						insid_input->NoteCarBrake();
 					insid_input->NoteLeftTrigger(l2_off);
 				});
 			}

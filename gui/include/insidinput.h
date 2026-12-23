@@ -44,6 +44,9 @@ class InsidInput : public QObject
 		void NoteTriggerEffect(bool active);
 		// the left trigger's effect is "off" (true) or anything else; see l2_off
 		void NoteLeftTrigger(bool off);
+		// a car's brake feel on L2: switch to the car keys, but not in the first seconds after getting out
+		// with F (the game still sends it while the player climbs out)
+		void NoteCarBrake();
 
 		bool Locked() const { return locked; }
 

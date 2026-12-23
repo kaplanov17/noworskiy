@@ -368,6 +368,17 @@ void InsidInput::SetDriving(bool on)
 	Rebuild();
 }
 
+void InsidInput::NoteCarBrake()
+{
+	if(driving)
+		return;
+	if(!chase_clock.isValid())
+		chase_clock.start();
+	if(chase_clock.elapsed() - last_exit < 3000)
+		return;
+	SetDriving(true);
+}
+
 void InsidInput::NoteLeftTrigger(bool off)
 {
 	// in a vehicle the game keeps the triggers on (L2 the brake, R2 the gas or the gun); a cutscene, a death or
