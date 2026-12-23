@@ -33,7 +33,7 @@ Item {
         spacing: 0
         Image {
             anchors.horizontalCenter: parent.horizontalCenter
-            source: "insid/insid-logo3.svg"
+            source: "insid/insid-logo-round.svg"
             width: 132
             height: 132
             sourceSize.width: 264

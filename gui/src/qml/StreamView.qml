@@ -166,8 +166,9 @@ Item {
             vehicleHint: !sessionError && Chiaki.insidBookingId > 0
             tips: sessionError || Chiaki.insidBookingId <= 0 ? ""
                   : "Для стабильной и чёткой картинки рекомендуем подключиться к роутеру кабелем (Ethernet) или по Wi‑Fi 5 ГГц,\n"
-                    + "а на время игры закрыть видео, загрузки и торренты.\n"
-                    + "Меню и выход из игры — удерживайте Esc 1,5 секунды. Все клавиши — F1."
+                    + "а на время игры закрыть видео, загрузки и торренты.\n\n"
+                    + "Чтобы открыть меню, зажмите Esc.\n\n"
+                    + "Раскладка клавиш — Tab или F1."
         }
 
         // chiaki fills these in on errors; they are shown through the splash above
