@@ -61,7 +61,7 @@ Item {
         api("POST", "/web-session", null, function(data) {
             bookBusy = false;
             Qt.openUrlExternally(site + "/book#t=" + encodeURIComponent(data.token));
-            bookMsg = "Расписание открылось в браузере. Если продлите игру сразу после этого часа, время добавится само.";
+            bookMsg = "Расписание открылось в браузере. Час сразу после текущей игры добавится к ней сам после оплаты.";
         }, function(err) {
             bookBusy = false;
             Qt.openUrlExternally(site + "/book");
