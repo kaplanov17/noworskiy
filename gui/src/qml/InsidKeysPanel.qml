@@ -50,41 +50,22 @@ Item {
         };
         xhr.send(body ? JSON.stringify(body) : "");
     }
-    function hhmm(ts, off) {
-        const d = new Date((ts + off) * 1000);
-        return ("0" + d.getUTCHours()).slice(-2) + ":" + ("0" + d.getUTCMinutes()).slice(-2);
-    }
-    function bookNext() {
-        if (bookBusy || Chiaki.insidEndsAt <= 0)
+    // the site's schedule in the browser, already signed in: the player picks any day and any hours.
+    // An hour bought right after this game is added to it by itself (the app checks every 2 minutes).
+    function openBooking() {
+        if (bookBusy)
             return;
         bookBusy = true;
-        bookMsg = "Проверяем следующий час…";
-        // the game ends 35 s before its last hour does: the next hour starts right after
-        const next = Math.round((Chiaki.insidEndsAt / 1000 + 35) / 3600) * 3600;
-        api("GET", "/schedule", null, function(sch) {
-            const off = sch.tz_offset || 0;
-            const slot = (sch.slots || []).find(s => s.start === next);
-            if (!slot || !slot.free) {
-                bookBusy = false;
-                bookMsg = "Следующий час (" + hhmm(next, off) + "–" + hhmm(next + 3600, off) + ") уже занят.";
-                return;
-            }
-            api("POST", "/bookings", {start: next, hours: 1}, function(data) {
-                bookBusy = false;
-                if (data.payment_url) {
-                    bookMsg = "Открыли оплату " + hhmm(next, off) + "–" + hhmm(next + 3600, off)
-                              + " (" + slot.price + " ₽) в браузере. После оплаты время добавится к игре само.";
-                    Qt.openUrlExternally(data.payment_url);
-                } else {
-                    bookMsg = "Готово: " + hhmm(next, off) + "–" + hhmm(next + 3600, off) + " добавлено к игре.";
-                }
-            }, function(err) {
-                bookBusy = false;
-                bookMsg = err;
-            });
+        bookMsg = "";
+        const site = Chiaki.settings.insidServer || "https://insid.kz";
+        api("POST", "/web-session", null, function(data) {
+            bookBusy = false;
+            Qt.openUrlExternally(site + "/book#t=" + encodeURIComponent(data.token));
+            bookMsg = "Расписание открылось в браузере. Если продлите игру сразу после этого часа, время добавится само.";
         }, function(err) {
             bookBusy = false;
-            bookMsg = err;
+            Qt.openUrlExternally(site + "/book");
+            bookMsg = "Расписание открылось в браузере.";
         });
     }
 
@@ -295,7 +276,7 @@ Item {
                 visible: Chiaki.insidEndsAt > 0
                 text: kp.bookBusy ? "Подождите…" : "Забронировать время"
                 color: Qt.rgba(1, 0.42, 0.45, 0.35)
-                onActivated: kp.bookNext()
+                onActivated: kp.openBooking()
             }
             PanelButton {
                 width: parent.width
