@@ -30,6 +30,64 @@ Item {
     // F1 opens the panel
     readonly property bool tabShown: false
 
+    // ---- «Забронировать время»: buy the hour right after this game without leaving it ----
+    property string bookMsg: ""
+    property bool bookBusy: false
+    function api(method, path, body, onOk, onErr) {
+        let xhr = new XMLHttpRequest();
+        xhr.open(method, Chiaki.settings.insidServer + "/api/v1" + path);
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.setRequestHeader("Authorization", "Bearer " + Chiaki.settings.insidToken);
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return;
+            let data = null;
+            try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
+            if (xhr.status >= 200 && xhr.status < 300 && data)
+                onOk(data);
+            else
+                onErr(data && data.detail ? String(data.detail) : "Не получилось. Попробуйте ещё раз.");
+        };
+        xhr.send(body ? JSON.stringify(body) : "");
+    }
+    function hhmm(ts, off) {
+        const d = new Date((ts + off) * 1000);
+        return ("0" + d.getUTCHours()).slice(-2) + ":" + ("0" + d.getUTCMinutes()).slice(-2);
+    }
+    function bookNext() {
+        if (bookBusy || Chiaki.insidEndsAt <= 0)
+            return;
+        bookBusy = true;
+        bookMsg = "Проверяем следующий час…";
+        // the game ends 35 s before its last hour does: the next hour starts right after
+        const next = Math.round((Chiaki.insidEndsAt / 1000 + 35) / 3600) * 3600;
+        api("GET", "/schedule", null, function(sch) {
+            const off = sch.tz_offset || 0;
+            const slot = (sch.slots || []).find(s => s.start === next);
+            if (!slot || !slot.free) {
+                bookBusy = false;
+                bookMsg = "Следующий час (" + hhmm(next, off) + "–" + hhmm(next + 3600, off) + ") уже занят.";
+                return;
+            }
+            api("POST", "/bookings", {start: next, hours: 1}, function(data) {
+                bookBusy = false;
+                if (data.payment_url) {
+                    bookMsg = "Открыли оплату " + hhmm(next, off) + "–" + hhmm(next + 3600, off)
+                              + " (" + slot.price + " ₽) в браузере. После оплаты время добавится к игре само.";
+                    Qt.openUrlExternally(data.payment_url);
+                } else {
+                    bookMsg = "Готово: " + hhmm(next, off) + "–" + hhmm(next + 3600, off) + " добавлено к игре.";
+                }
+            }, function(err) {
+                bookBusy = false;
+                bookMsg = err;
+            });
+        }, function(err) {
+            bookBusy = false;
+            bookMsg = err;
+        });
+    }
+
     function show() {
         if (open || blocked)
             return;
@@ -224,6 +282,21 @@ Item {
             anchors.margins: 18
             anchors.leftMargin: 22
             spacing: 8
+            Text {
+                width: parent.width
+                visible: kp.bookMsg !== ""
+                text: kp.bookMsg
+                color: Qt.rgba(1, 1, 1, 0.85)
+                font.pixelSize: 14
+                wrapMode: Text.WordWrap
+            }
+            PanelButton {
+                width: parent.width
+                visible: Chiaki.insidEndsAt > 0
+                text: kp.bookBusy ? "Подождите…" : "Забронировать время"
+                color: Qt.rgba(1, 0.42, 0.45, 0.35)
+                onActivated: kp.bookNext()
+            }
             PanelButton {
                 width: parent.width
                 text: "Скрыть"

@@ -200,7 +200,7 @@ Item {
             Text {
                 id: warnText
                 anchors.centerIn: parent
-                text: "Осталось " + Math.max(1, Math.ceil(content.remaining / 60)) + " мин — сохранись, чтобы не потерять прогресс"
+                text: "Осталось " + Math.max(1, Math.ceil(content.remaining / 60)) + " мин — сохранитесь. Чтобы продлить время, нажмите F1 и выберите «Забронировать время»"
                 color: "white"
                 font.pixelSize: 17
                 font.weight: Font.DemiBold
