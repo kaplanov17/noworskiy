@@ -370,8 +370,9 @@ void InsidInput::SetDriving(bool on)
 
 void InsidInput::NoteLeftTrigger(bool off)
 {
-	// in a vehicle the game keeps L2 tight (the brake) the whole time; a cutscene, a death or the game
-	// putting the player out switches it off. 3 s off with no menu or map open = on foot again.
+	// in a vehicle the game keeps the triggers on (L2 the brake, R2 the gas or the gun); a cutscene, a death or
+	// the game putting the player out switches both off. 3 s all off with no menu or map open = on foot again.
+	// (L2 alone goes off in a car too, e.g. while a passenger gets in: 0.44 dropped to on foot there.)
 	if(!driving || !off)
 	{
 		l2_off->stop();

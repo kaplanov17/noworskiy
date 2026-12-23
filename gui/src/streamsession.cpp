@@ -2682,7 +2682,9 @@ void StreamSession::Event(ChiakiEvent *event)
 			if(insid_input)
 			{
 				const bool active = event->trigger_effects.type_left != 0x05 || event->trigger_effects.type_right != 0x05;
-				const bool l2_off = event->trigger_effects.type_left == 0x05;
+				// both triggers off: in a car the game keeps at least R2 on even while waiting for a passenger
+				// (L2 alone goes off there), so only "everything off" means a cutscene or being put out
+				const bool l2_off = event->trigger_effects.type_left == 0x05 && event->trigger_effects.type_right == 0x05;
 				// the brake of a car while driving: c0 03 00 00 44 09 on L2 — seen only in cars, also when the
 				// pedal did not come on getting in (a mission seating the player)
 				const uint8_t *cl = event->trigger_effects.left;
