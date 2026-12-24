@@ -152,7 +152,7 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 
 	w_probe = new QTimer(this);
 	w_probe->setSingleShot(true);
-	w_probe->setInterval(1500);
+	w_probe->setInterval(1000);
 	connect(w_probe, &QTimer::timeout, this, [this]() {
 		if(driving || menu_open || map_open || cutscene_drop < 0 || probed_drop == cutscene_drop
 				|| !held.contains(Qt::Key_W))
