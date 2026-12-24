@@ -2721,7 +2721,9 @@ void StreamSession::Event(ChiakiEvent *event)
 				// weapons on foot sends a look-alike on L2 (ff 03 … 01) with R2 type 25 — that one is not a vehicle.
 				// (0.35–0.39 also demanded the same on R2, and some cars did not switch: only L2 is checked again)
 				const uint8_t *l = event->trigger_effects.left;
-				const bool pedal = l[0] == 0xff && l[1] == 0x03 && l[5] == 0
+				// The pedal is exactly ff 03 00 00 00 00. Exercising at the gym (bench press, deadlift) sends
+				// ff 03 40 16 on both triggers: not a vehicle, and the car keys there took LMB/RMB away (24.12).
+				const bool pedal = l[0] == 0xff && l[1] == 0x03 && l[2] == 0 && l[3] == 0 && l[4] == 0 && l[5] == 0
 					&& event->trigger_effects.type_right != 0x25;
 				if(pedal)
 					QMetaObject::invokeMethod(this, [this]() {
