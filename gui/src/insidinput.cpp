@@ -314,6 +314,7 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 		// (not within 2 s of getting out: a second F while climbing out is not a new car)
 		// police chase: no pedal signal from the game, so getting in with F / G switches the keys
 		driving = true;
+		chase_entry = chase_clock.elapsed();
 		qInfo() << "INSID input: driving mode on (F/G in a police chase)";
 		emit DrivingModeChanged(driving);
 	}
@@ -469,6 +470,18 @@ void InsidInput::SetCarHint(bool on)
 		return;
 	car_hint = on;
 	emit CarHintChanged(on);
+}
+
+void InsidInput::NoteFootAim()
+{
+	if(!driving || chase_entry < 0 || !chase_clock.isValid())
+		return;
+	const qint64 since = chase_clock.elapsed() - chase_entry;
+	chase_entry = -1;
+	if(since > 3000)
+		return;
+	qInfo() << "INSID input: on foot after all (aiming right after F in a chase)";
+	SetDriving(false);
 }
 
 void InsidInput::NoteGasAlone(bool gas_only)

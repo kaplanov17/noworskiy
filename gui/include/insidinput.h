@@ -39,6 +39,9 @@ class InsidInput : public QObject
 		void SetDriving(bool on);
 		// the controller's light bar: red and blue in turn = a police chase
 		void NoteLightBar(int r, int g, int b);
+		// an on-foot aim effect (L2 ff 03 … 01, R2 type 25): if F switched to the car keys in a police chase
+		// a moment ago, the player was not getting into a car (F in cover during a shoot-out, 24.12)
+		void NoteFootAim();
 		// a trigger effect from the game; "active" = anything but "off" on either trigger, i.e. the
 		// game is being played, so no pause menu or map can be open
 		void NoteTriggerEffect(bool active);
@@ -78,6 +81,7 @@ class InsidInput : public QObject
 		qint64 chase_red = -100000, chase_blue = -100000;
 		bool InChase() const;
 		qint64 last_exit = -100000;
+		qint64 chase_entry = -1;	// when F switched to the car keys in a police chase
 		qint64 cutscene_drop = -1;	// when a cutscene switched the car keys off (-1: not waiting)
 		// the game's pause menu or map is open (Esc, P or M opened it): F / G there are menu buttons,
 		// not getting in or out, so they leave the keys alone
