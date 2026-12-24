@@ -57,6 +57,33 @@ Item {
         Chiaki.window.insidFreeCursor();
     }
 
+    // «Забронировать время»: the site's schedule in the browser, already signed in (as in the F1 panel).
+    // The cursor is freed so the player can pick the time; the game keeps running.
+    property bool bookBusy: false
+    function openBooking() {
+        if (bookBusy)
+            return;
+        bookBusy = true;
+        const site = Chiaki.settings.insidServer || "https://insid.kz";
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", site + "/api/v1/web-session");
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.setRequestHeader("Authorization", "Bearer " + Chiaki.settings.insidToken);
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return;
+            bookBusy = false;
+            let data = null;
+            try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
+            freeCursor();
+            if (xhr.status >= 200 && xhr.status < 300 && data && data.token)
+                Qt.openUrlExternally(site + "/book#t=" + encodeURIComponent(data.token));
+            else
+                Qt.openUrlExternally(site + "/book");
+        };
+        xhr.send("");
+    }
+
     function endGame() {
         close();
         endGameRequested();
@@ -281,6 +308,16 @@ Item {
                 hint: ""
                 onActivated: gm.close()
                 KeyNavigation.up: firstRow
+                KeyNavigation.down: bookRow
+            }
+            MenuRow {
+                id: bookRow
+                width: parent.width
+                icon: "insid/menu-book.svg"
+                title: gm.bookBusy ? "Подождите…" : "Забронировать время"
+                hint: ""
+                onActivated: gm.openBooking()
+                KeyNavigation.up: backRow
                 KeyNavigation.down: endRow
             }
             MenuRow {
@@ -290,7 +327,7 @@ Item {
                 title: "Завершить игру"
                 danger: true
                 onActivated: gm.endGame()
-                KeyNavigation.up: backRow
+                KeyNavigation.up: bookRow
             }
         }
         // the key layout
