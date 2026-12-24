@@ -52,6 +52,10 @@ typedef struct chiaki_feedback_sender_t
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_feedback_sender_init(ChiakiFeedbackSender *feedback_sender, ChiakiTakion *takion);
 CHIAKI_EXPORT void chiaki_feedback_sender_fini(ChiakiFeedbackSender *feedback_sender);
+
+// INSID test builds: sees every button-history packet as it goes to the console (resend = a repeat with the same number)
+typedef void (*ChiakiFeedbackHistoryHook)(uint16_t seq_num, uint8_t event_count, const uint8_t *buf, size_t buf_size, bool resend);
+CHIAKI_EXPORT void chiaki_feedback_set_history_hook(ChiakiFeedbackHistoryHook hook);
 CHIAKI_EXPORT ChiakiErrorCode chiaki_feedback_sender_set_controller_state(ChiakiFeedbackSender *feedback_sender, ChiakiControllerState *state);
 
 #ifdef __cplusplus

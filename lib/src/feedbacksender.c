@@ -28,6 +28,12 @@ static const uint64_t feedback_history_tail_ms[] = { 20, 50, 100, 200 };
 #define FEEDBACK_HISTORY_TAIL_COUNT (sizeof(feedback_history_tail_ms) / sizeof(feedback_history_tail_ms[0]))
 
 static void *feedback_sender_thread_func(void *user);
+
+static ChiakiFeedbackHistoryHook history_hook = NULL;
+CHIAKI_EXPORT void chiaki_feedback_set_history_hook(ChiakiFeedbackHistoryHook hook)
+{
+	history_hook = hook;
+}
 static void feedback_sender_send_state(ChiakiFeedbackSender *feedback_sender, const ChiakiControllerState *state);
 static void feedback_sender_send_history_packet(ChiakiFeedbackSender *feedback_sender, ChiakiSeqNum16 seq_num, uint8_t event_count, const uint8_t *buf, size_t buf_size);
 static void feedback_sender_flush_history_locked(ChiakiFeedbackSender *feedback_sender);
@@ -284,6 +290,7 @@ static void *feedback_sender_thread_func(void *user)
 		bool send_feedback_state = now_ms - last_feedback_state_ms >= FEEDBACK_STATE_TIMEOUT_MAX_MS;
 		ChiakiControllerState state_now = feedback_sender->controller_state;
 		bool send_feedback_history = false;
+		bool history_resend = false;
 		uint8_t history_buf[CHIAKI_FEEDBACK_HISTORY_PACKET_BUF_SIZE];
 		size_t history_buf_size = 0;
 		uint8_t history_event_count = 0;
@@ -330,6 +337,7 @@ static void *feedback_sender_thread_func(void *user)
 			memcpy(history_buf, feedback_sender->history_last_packet, history_buf_size);
 			feedback_sender->history_tail_resends++;
 			send_feedback_history = true;
+			history_resend = true;
 		}
 		chiaki_mutex_unlock(&feedback_sender->state_mutex);
 
@@ -337,7 +345,12 @@ static void *feedback_sender_thread_func(void *user)
 			feedback_sender_send_state(feedback_sender, &state_now);
 
 		if(send_feedback_history)
+		{
+			ChiakiFeedbackHistoryHook hook = history_hook;
+			if(hook)
+				hook(history_packet_seq_num, history_event_count, history_buf, history_buf_size, history_resend);
 			feedback_sender_send_history_packet(feedback_sender, history_packet_seq_num, history_event_count, history_buf, history_buf_size);
+		}
 
 		err = chiaki_mutex_lock(&feedback_sender->state_mutex);
 		if(err != CHIAKI_ERR_SUCCESS)

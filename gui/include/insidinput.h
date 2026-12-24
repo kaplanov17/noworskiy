@@ -31,7 +31,7 @@ class InsidInput : public QObject
 		// Forget every held key and stop the camera. Does not emit StateChanged.
 		void ReleaseAll();
 		// Press a button for a moment (used for a short Esc press: pause in the game).
-		void TapButton(uint32_t button);
+		void TapButton(uint32_t button, int ms = 120);
 		// press (true) or release (false) a button right now, no timer (for the game start sequence)
 		void HoldButton(uint32_t button, bool down);
 		// While the game is being started for the player, their keys and mouse are ignored.
@@ -64,6 +64,7 @@ class InsidInput : public QObject
 		bool DrivingMode() const { return driving; }
 
 	signals:
+		void SuperPressed();	// Z (test builds log what goes to the console after it)
 		void StateChanged();
 		void DrivingModeChanged(bool driving);
 		// INSID touched the brake by itself (after a silent cutscene or failed mission)

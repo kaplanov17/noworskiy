@@ -245,6 +245,11 @@ class StreamSession : public QObject
 		int insid_led_last = -1;
 		void InsidHapticsMeter(const uint8_t *buf, size_t buf_size);
 		void InsidTrigLog(const QString &line);
+		QElapsedTimer insid_z_clock;	// test builds: since the last Z, for 6 s every button change is logged
+		uint64_t insid_z_buttons = 0; uint8_t insid_z_l2 = 0, insid_z_r2 = 0;
+	public:
+		void InsidHistoryPacket(uint16_t seq, uint8_t count, const QByteArray &buf, bool resend);
+	private:
 		ChiakiControllerState touch_state;
 		QMap<int, uint8_t> touch_tracker;
 		int8_t mouse_touch_id;

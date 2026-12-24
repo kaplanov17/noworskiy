@@ -13,6 +13,7 @@
 #include <chiaki/streamconnection.h>
 #include <chiaki/remote/holepunch.h>
 #include <chiaki/session.h>
+#include <chiaki/feedbacksender.h>
 #include <chiaki/time.h>
 #include "../../lib/src/utils.h"
 
@@ -365,6 +366,19 @@ static void SessionSDeckCb(SDeckEvent *event, void *user);
 #endif
 static void FfmpegFrameCb(ChiakiFfmpegDecoder *decoder, void *user);
 
+// test builds: every button-history packet that goes to the console (the hook runs on the sender thread)
+static StreamSession *insid_hook_session = nullptr;
+static void InsidHistoryHook(uint16_t seq, uint8_t count, const uint8_t *buf, size_t size, bool resend)
+{
+	StreamSession *session = insid_hook_session;
+	if(!session)
+		return;
+	const QByteArray data(reinterpret_cast<const char *>(buf), static_cast<int>(size));
+	QMetaObject::invokeMethod(session, [session, seq, count, data, resend]() {
+		session->InsidHistoryPacket(seq, count, data, resend);
+	}, Qt::QueuedConnection);
+}
+
 StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObject *parent)
 	: QObject(parent),
 		log(this, connect_info.log_level_mask, connect_info.log_file, connect_info.log_sanitize),
@@ -534,6 +548,10 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 			insid_car_hint = on;
 			emit InsidCarHintChanged();
 		});
+		connect(insid_input, &InsidInput::SuperPressed, this, [this]() {
+			insid_z_clock.start();
+			InsidTrigLog(QStringLiteral("=== Z нажата: оба стика зажаты на 0,3 с, 6 с пишем всё, что уходит на приставку"));
+		});
 		connect(insid_input, &InsidInput::BrakeTouched, this, [this]() {
 			InsidTrigLog(QStringLiteral("=== INSID сам нажал тормоз (0,3 с)"));
 		});
@@ -551,6 +569,8 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 		if(insid_trig_log->open(QIODevice::WriteOnly | QIODevice::Text))
 		{
 			insid_trig_clock.start();
+			insid_hook_session = this;
+			chiaki_feedback_set_history_hook(InsidHistoryHook);
 			InsidTrigLog(QStringLiteral("INSID %1 — запись сигналов курков, вибрации и подсветки, %2")
 				.arg(QStringLiteral(INSID_VERSION), QDateTime::currentDateTime().toString(QStringLiteral("dd.MM.yyyy"))));
 		}
@@ -760,6 +780,11 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 
 StreamSession::~StreamSession()
 {
+	if(insid_hook_session == this)
+	{
+		chiaki_feedback_set_history_hook(nullptr);
+		insid_hook_session = nullptr;
+	}
 	mic_active.storeRelaxed(false);
 	StopAudioOutDrainThread();
 	if(audio_out)
@@ -1453,6 +1478,13 @@ void StreamSession::DpadSendFeedbackState()
 		// INSID: players can't open the console's home menu or share/capture from the owner's account
 		state.buttons &= ~(uint32_t)(CHIAKI_CONTROLLER_BUTTON_PS | CHIAKI_CONTROLLER_BUTTON_SHARE);
 	}
+	if(insid_z_clock.isValid() && insid_z_clock.elapsed() <= 6000
+		&& (state.buttons != insid_z_buttons || state.l2_state != insid_z_l2 || state.r2_state != insid_z_r2))
+	{
+		InsidTrigLog(QStringLiteral("кнопки сейчас: %1   L2 %2   R2 %3")
+			.arg(static_cast<qulonglong>(state.buttons), 0, 16).arg(state.l2_state).arg(state.r2_state));
+	}
+	insid_z_buttons = state.buttons; insid_z_l2 = state.l2_state; insid_z_r2 = state.r2_state;
 	chiaki_session_set_controller_state(&session, &state);
 }
 
@@ -1528,6 +1560,13 @@ void StreamSession::SendFeedbackState()
 		// INSID: players can't open the console's home menu or share/capture from the owner's account
 		state.buttons &= ~(uint32_t)(CHIAKI_CONTROLLER_BUTTON_PS | CHIAKI_CONTROLLER_BUTTON_SHARE);
 	}
+	if(insid_z_clock.isValid() && insid_z_clock.elapsed() <= 6000
+		&& (state.buttons != insid_z_buttons || state.l2_state != insid_z_l2 || state.r2_state != insid_z_r2))
+	{
+		InsidTrigLog(QStringLiteral("кнопки сейчас: %1   L2 %2   R2 %3")
+			.arg(static_cast<qulonglong>(state.buttons), 0, 16).arg(state.l2_state).arg(state.r2_state));
+	}
+	insid_z_buttons = state.buttons; insid_z_l2 = state.l2_state; insid_z_r2 = state.r2_state;
 	chiaki_session_set_controller_state(&session, &state);
 }
 
@@ -3206,6 +3245,15 @@ void StreamSession::InsidHapticsMeter(const uint8_t *buf, size_t buf_size)
 			InsidTrigLog(QStringLiteral("гул  %1").arg(level));
 		insid_hap_last = level;
 	});
+}
+
+void StreamSession::InsidHistoryPacket(uint16_t seq, uint8_t count, const QByteArray &buf, bool resend)
+{
+	if(!insid_z_clock.isValid() || insid_z_clock.elapsed() > 6000)
+		return;
+	InsidTrigLog(QStringLiteral("кнопки-пакет №%1%2, событий %3: %4")
+		.arg(seq).arg(resend ? QStringLiteral(" (повтор)") : QString()).arg(count)
+		.arg(QString::fromLatin1(buf.toHex(' '))));
 }
 
 void StreamSession::InsidTrigLog(const QString &line)

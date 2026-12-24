@@ -271,7 +271,11 @@ bool InsidInput::HandleKey(QKeyEvent *event)
 	if(key == Qt::Key_Z)
 	{
 		if(press)
-			TapButton(CHIAKI_CONTROLLER_BUTTON_L3 | CHIAKI_CONTROLLER_BUTTON_R3);
+		{
+			// test build: both sticks held 0.3 s, closer to a finger's click than 0.12 s
+			TapButton(CHIAKI_CONTROLLER_BUTTON_L3 | CHIAKI_CONTROLLER_BUTTON_R3, 300);
+			emit SuperPressed();
+		}
 		return true;
 	}
 
@@ -394,7 +398,7 @@ void InsidInput::ReleaseAll()
 	chiaki_controller_state_set_idle(&state);
 }
 
-void InsidInput::TapButton(uint32_t button)
+void InsidInput::TapButton(uint32_t button, int ms)
 {
 	// a short Esc comes here (not through HandleKey): it opens or closes the pause menu
 	if(button == CHIAKI_CONTROLLER_BUTTON_OPTIONS)
@@ -404,7 +408,7 @@ void InsidInput::TapButton(uint32_t button)
 	}
 	tap_buttons |= button;
 	Rebuild();
-	QTimer::singleShot(120, this, [this, button]() {
+	QTimer::singleShot(ms, this, [this, button]() {
 		tap_buttons &= ~button;
 		Rebuild();
 	});
