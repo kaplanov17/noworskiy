@@ -5,6 +5,8 @@ import QtQuick
 Rectangle {
     id: badge
     property real s: 1
+    property string lead: "Если клавиатура не работает"
+    property string key: "F"
     height: Math.round(28 * s)
     width: row.width + Math.round(20 * s)
     radius: Math.round(8 * s)
@@ -17,7 +19,7 @@ Rectangle {
         spacing: Math.round(8 * badge.s)
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "Если клавиатура не работает"
+            text: badge.lead
             color: "#ffc58f"
             font.pixelSize: Math.round(12 * badge.s)
             font.weight: Font.DemiBold
@@ -30,7 +32,7 @@ Rectangle {
         }
         InsidKeycap {
             anchors.verticalCenter: parent.verticalCenter
-            label: "F"
+            label: badge.key
             s: badge.s * 0.75
             fontSize: 12 * badge.s
         }

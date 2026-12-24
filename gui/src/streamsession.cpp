@@ -524,6 +524,10 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 			insid_driving = on;
 			emit InsidDrivingChanged();
 		});
+		connect(insid_input, &InsidInput::CarHintChanged, this, [this](bool on) {
+			insid_car_hint = on;
+			emit InsidCarHintChanged();
+		});
 	}
 	touch_tracker=QMap<int, uint8_t>();
 	mouse_touch_id=-1;

@@ -161,11 +161,26 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 		qInfo() << "INSID input: W held after a cutscene with no word from the game: touching the brake once";
 		tap_l2 = true;
 		Rebuild();
-		QTimer::singleShot(100, this, [this]() {
+		emit BrakeTouched();
+		QTimer::singleShot(300, this, [this]() {
 			tap_l2 = false;
 			Rebuild();
 		});
+		hint_check->start();
 	});
+
+	hint_check = new QTimer(this);
+	hint_check->setSingleShot(true);
+	hint_check->setInterval(2000);
+	connect(hint_check, &QTimer::timeout, this, [this]() {
+		// the game said nothing to the brake: the player is not at the wheel, or the touch was missed
+		if(!driving && cutscene_drop >= 0 && cutscene_drop == probed_drop)
+			SetCarHint(true);
+	});
+	hint_hide = new QTimer(this);
+	hint_hide->setSingleShot(true);
+	hint_hide->setInterval(10000);
+	connect(hint_hide, &QTimer::timeout, this, [this]() { SetCarHint(false); });
 
 	l2_off = new QTimer(this);
 	l2_off->setSingleShot(true);
@@ -409,6 +424,8 @@ void InsidInput::SetDriving(bool on)
 		return;
 	driving = on;
 	cutscene_drop = -1;
+	if(on)
+		SetCarHint(false);
 	qInfo() << "INSID input: driving mode" << (driving ? "on" : "off") << "(game)";
 	emit DrivingModeChanged(driving);
 	Rebuild();
@@ -437,6 +454,18 @@ void InsidInput::NoteAfterCutscene(bool gas_only)
 		qInfo() << "INSID input: back at the wheel after a cutscene";
 		SetDriving(true);
 	}
+}
+
+void InsidInput::SetCarHint(bool on)
+{
+	if(on)
+		hint_hide->start();
+	else
+		hint_hide->stop();
+	if(car_hint == on)
+		return;
+	car_hint = on;
+	emit CarHintChanged(on);
 }
 
 void InsidInput::NoteGasAlone(bool gas_only)

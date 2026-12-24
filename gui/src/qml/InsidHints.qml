@@ -58,7 +58,13 @@ Item {
     onBlockedChanged: if (blocked) held = false
 
     readonly property bool driving: Chiaki.session ? !!Chiaki.session.insidDriving : false
-    readonly property bool badgeShown: driving && !blocked && Chiaki.session !== null
+    readonly property bool carHint: Chiaki.session ? !!Chiaki.session.insidCarHint : false
+    // after a failed mission or a cutscene the game may not say the player is at the wheel:
+    // INSID touches the brake once, and if the game still says nothing, this hint shows for 10 s
+    readonly property bool badgeShown: (driving || carHint) && !blocked && Chiaki.session !== null
+    readonly property string badgeLead: driving ? "Если клавиатура не работает" : "Машина не едет?"
+    readonly property string badgeKey: driving ? "F" : "ПКМ"
+    onCarHintChanged: Chiaki.window.requestOverlayUpdate()
     onDrivingChanged: Chiaki.window.requestOverlayUpdate()
 
     // ---------- inline (Vulkan renderer) ----------
@@ -66,6 +72,8 @@ Item {
     InsidDriveBadge {
         visible: !hints.separateMode && hints.badgeShown
         s: hints.s
+        lead: hints.badgeLead
+        key: hints.badgeKey
         x: parent.width - width - Math.round(10 * hints.s)
         // well above the bar: the game's phone calls and notices pop up in this corner
         y: parent.height - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0) - Math.round(120 * hints.s)
@@ -109,7 +117,7 @@ Item {
         height: winBadge.height
         x: hints.windowX + hints.windowWidth - width - Math.round(10 * hints.s)
         y: hints.windowY + hints.windowHeight - height - Math.round(6 * hints.s) - (hints.stripShown ? Math.round(40 * hints.s) : 0) - Math.round(120 * hints.s)
-        InsidDriveBadge { id: winBadge; s: hints.s }
+        InsidDriveBadge { id: winBadge; s: hints.s; lead: hints.badgeLead; key: hints.badgeKey }
     }
     Window {
         visible: hints.separateMode && hints.cardShown && hints.windowWidth > 0

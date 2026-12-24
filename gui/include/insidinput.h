@@ -63,6 +63,10 @@ class InsidInput : public QObject
 	signals:
 		void StateChanged();
 		void DrivingModeChanged(bool driving);
+		// INSID touched the brake by itself (after a silent cutscene or failed mission)
+		void BrakeTouched();
+		// "the car won't go? press RMB": the brake touch got no answer from the game
+		void CarHintChanged(bool on);
 
 	private:
 		Settings *settings;
@@ -88,6 +92,10 @@ class InsidInput : public QObject
 		QTimer *w_probe = nullptr;
 		qint64 probed_drop = -2;	// the cutscene_drop that already had its brake touch
 		bool tap_l2 = false;
+		QTimer *hint_check = nullptr;	// 2 s after the brake touch: no answer -> the hint
+		QTimer *hint_hide = nullptr;
+		bool car_hint = false;
+		void SetCarHint(bool on);
 		bool touchpad_long = false;    // V is holding the touchpad right now
 
 		// mouse movement of the last few milliseconds: the camera speed is their average,
