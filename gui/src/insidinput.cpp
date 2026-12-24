@@ -154,7 +154,7 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 	w_probe->setSingleShot(true);
 	w_probe->setInterval(1000);
 	connect(w_probe, &QTimer::timeout, this, [this]() {
-		if(driving || menu_open || map_open || cutscene_drop < 0 || probed_drop == cutscene_drop
+		if(driving || map_open || cutscene_drop < 0 || probed_drop == cutscene_drop
 				|| !held.contains(Qt::Key_W))
 			return;
 		probed_drop = cutscene_drop;
@@ -186,8 +186,11 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 	l2_off->setSingleShot(true);
 	l2_off->setInterval(3000);
 	connect(l2_off, &QTimer::timeout, this, [this]() {
-		// in a chase the game switches every trigger effect off, and a menu does too: not a sign there
-		if(!driving || menu_open || InChase())
+		// in a chase the game switches every trigger effect off: not a sign there.
+		// The pause menu no longer holds this back: INSID can think the menu is still open when it was left
+		// with the mouse or by starting the mission again, and the car keys then stayed on foot (24.12).
+		// Back in the car after a menu, the game's gas signal or the brake touch on W brings the car keys back.
+		if(!driving || InChase())
 			return;
 		driving = false;
 		if(!chase_clock.isValid())
