@@ -534,6 +534,13 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 			insid_car_hint = on;
 			emit InsidCarHintChanged();
 		});
+		connect(insid_input, &InsidInput::BrakeTouched, this, [this]() {
+			InsidTrigLog(QStringLiteral("=== INSID сам нажал тормоз (0,3 с)"));
+		});
+		connect(insid_input, &InsidInput::CarHintChanged, this, [this](bool on) {
+			InsidTrigLog(on ? QStringLiteral("=== подсказка «Машина не едет? — нажмите ПКМ» показана")
+			                : QStringLiteral("=== подсказка скрыта"));
+		});
 	}
 #ifdef INSID_VERSION
 	if(QStringLiteral(INSID_VERSION).contains(QStringLiteral("test")))
