@@ -1,5 +1,5 @@
-// INSID: one line about the vehicle controls, with the key drawn as a keycap:
-// cars and boats switch the keys by themselves; F gets the keys back if they are stuck.
+// INSID: one line with the key drawn as a keycap: F gets the keys back if they are stuck.
+// (No promise that the keys switch by themselves in cars and boats: the owner asked to remove it.)
 import QtQuick
 
 Flow {
@@ -19,9 +19,6 @@ Flow {
         font.weight: Font.DemiBold
     }
 
-    Words { visible: !line.stuckOnly; text: "В машину и лодку садитесь как обычно —" }
-    Words { visible: !line.stuckOnly; text: "управление переключится само." }
-    Words { visible: !line.stuckOnly; text: "Выйти — F." }
     Words { text: "Если клавиатура не работает, нажмите" }
     InsidKeycap {
         label: "F"
