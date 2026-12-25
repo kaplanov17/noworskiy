@@ -2176,7 +2176,7 @@ Item {
             id: summaryBar
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(1100, parent.width - 48)
-            height: 92
+            height: 108
             y: view.selectedIndex >= 0 ? parent.height - height - 24 : parent.height + 10
             Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             color: Qt.rgba(0.11, 0.05, 0.20, 0.92)
@@ -2207,6 +2207,14 @@ Item {
                                 + " · время идёт с начала брони"
                         color: view.selectionNoSaves() ? "#ffa24c" : "#bfaedf"
                         font.pixelSize: 15
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                    Text {
+                        visible: !!(view.info && view.info.saves_keep_days)
+                        text: "Если не играть больше " + (view.info ? view.info.saves_keep_days : "") + " суток, ваши сохранения могут пропасть"
+                        color: "#a996c9"
+                        font.pixelSize: 13
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
