@@ -80,6 +80,7 @@ class QmlSettings : public QObject
     Q_PROPERTY(QString insidServer READ insidServer CONSTANT)
     Q_PROPERTY(QString insidToken READ insidToken WRITE setInsidToken NOTIFY insidTokenChanged)
     Q_PROPERTY(QString insidEmail READ insidEmail WRITE setInsidEmail NOTIFY insidEmailChanged)
+    Q_PROPERTY(QString insidInstallId READ insidInstallId CONSTANT)
     Q_PROPERTY(QString psnAuthToken READ psnAuthToken WRITE setPsnAuthToken NOTIFY psnAuthTokenChanged)
     Q_PROPERTY(QString psnAuthTokenExpiry READ psnAuthTokenExpiry WRITE setPsnAuthTokenExpiry NOTIFY psnAuthTokenExpiryChanged)
     Q_PROPERTY(QString psnAccountId READ psnAccountId WRITE setPsnAccountId NOTIFY psnAccountIdChanged)
@@ -544,6 +545,7 @@ public:
     QString insidToken() const;
     void setInsidToken(const QString &token);
     QString insidEmail() const;
+    QString insidInstallId() const;
     void setInsidEmail(const QString &email);
 
     QString psnAuthTokenExpiry() const;

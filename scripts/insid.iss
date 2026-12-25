@@ -62,3 +62,22 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Filename: "{app}\{#MyAppExeName}"; Description: "Запустить INSID"; Flags: nowait postinstall skipifsilent
 ; the app updated itself (silent install): open the new version again
 Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: WizardSilent
+
+[Code]
+// The site's funnel: tell insid.kz that someone opened the installer (not on the app's own silent updates).
+// Nothing about the person is sent; without internet it gives up after a few seconds and installs anyway.
+function InitializeSetup(): Boolean;
+var
+  Http: Variant;
+begin
+  Result := True;
+  if WizardSilent then
+    exit;
+  try
+    Http := CreateOleObject('WinHttp.WinHttpRequest.5.1');
+    Http.SetTimeouts(3000, 3000, 3000, 3000);
+    Http.Open('GET', '{#MyAppURL}/api/v1/funnel/installer?p=windows', False);
+    Http.Send('');
+  except
+  end;
+end;

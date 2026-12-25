@@ -331,6 +331,7 @@ Item {
         xhr.open(method, Chiaki.settings.insidServer + "/api/v1" + path);
         xhr.setRequestHeader("Content-Type", "application/json");
         xhr.setRequestHeader("X-Insid-Device", "INSID " + Qt.platform.os);
+        xhr.setRequestHeader("X-Insid-Install", Chiaki.settings.insidInstallId);
         if (Chiaki.settings.insidToken)
             xhr.setRequestHeader("Authorization", "Bearer " + Chiaki.settings.insidToken);
         xhr.onreadystatechange = function() {

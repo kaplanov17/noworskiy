@@ -457,6 +457,7 @@ class Settings : public QObject
 		QString GetInsidToken() const;
 		void SetInsidToken(const QString &token);
 		QString GetInsidEmail() const;
+		QString GetInsidInstallId();	// a random mark of this installation, made once (the site's funnel)
 		void SetInsidEmail(const QString &email);
 
 		bool GetDpadTouchEnabled() const;

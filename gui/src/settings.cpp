@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 
+#include <QUuid>
 #include <settings.h>
 #include <algorithm>
 #include <SDL.h>
@@ -1058,6 +1059,17 @@ QString Settings::GetInsidEmail() const
 void Settings::SetInsidEmail(const QString &email)
 {
 	settings.setValue("insid/email", email);
+}
+
+QString Settings::GetInsidInstallId()
+{
+	QString id = settings.value("insid/install_id").toString();
+	if(id.isEmpty())
+	{
+		id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+		settings.setValue("insid/install_id", id);
+	}
+	return id;
 }
 
 

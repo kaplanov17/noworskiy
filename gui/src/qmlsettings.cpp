@@ -781,6 +781,11 @@ QString QmlSettings::insidServer() const
     return settings->GetInsidServer();
 }
 
+QString QmlSettings::insidInstallId() const
+{
+    return settings->GetInsidInstallId();
+}
+
 QString QmlSettings::insidToken() const
 {
     return settings->GetInsidToken();
