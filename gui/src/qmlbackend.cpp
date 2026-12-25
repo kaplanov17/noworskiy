@@ -334,6 +334,32 @@ void QmlRegist::regist_cb(ChiakiRegistEvent *event, void *user)
     }
 }
 
+void QmlBackend::insidNotify(const QString &title, const QString &text)
+{
+    if(!QSystemTrayIcon::isSystemTrayAvailable())
+    {
+        qWarning() << "INSID: no system tray, the notification is not shown:" << title;
+        window->alert(0);
+        return;
+    }
+    if(!insid_tray)
+    {
+        insid_tray = new QSystemTrayIcon(QIcon(":/icons/insid-logo.svg"), this);
+        insid_tray->setToolTip("INSID");
+        auto open_window = [this]() {
+            if(window->windowStates() & Qt::WindowMinimized)
+                window->showNormal();
+            window->raise();
+            window->requestActivate();
+        };
+        connect(insid_tray, &QSystemTrayIcon::messageClicked, this, open_window);
+        connect(insid_tray, &QSystemTrayIcon::activated, this, open_window);
+    }
+    insid_tray->show();
+    insid_tray->showMessage(title, text, QIcon(":/icons/insid-logo.svg"), 15000);
+    window->alert(0);   // the taskbar / Dock icon blinks until INSID is opened
+}
+
 QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     : QObject(window)
     , settings(settings)

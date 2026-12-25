@@ -891,6 +891,30 @@ Item {
         repeat: true
         onTriggered: view.refreshMe()
     }
+
+    // The moment a booking starts: a notification in the corner of the screen, if the player is not playing yet.
+    property var startNoticed: ({})
+    Timer {
+        interval: 2000
+        running: Chiaki.settings.insidToken !== ""
+        repeat: true
+        onTriggered: view.checkBookingStart()
+    }
+    function checkBookingStart() {
+        if (Chiaki.session !== null)
+            return;
+        const t = Date.now() / 1000 + skew;
+        for (let i = 0; i < bookings.length; i++) {
+            const b = bookings[i];
+            if (startNoticed[b.id] || t < b.start || t >= b.end)
+                continue;
+            startNoticed[b.id] = true;
+            if (t - b.start > 90)
+                continue;   // started a while ago (the app was opened later): no notification
+            Chiaki.insidNotify("Ваша игра в INSID началась",
+                               "Время уже идёт — предлагаем нажать «Играть» в приложении INSID.");
+        }
+    }
     Timer {
         interval: 3000
         repeat: true

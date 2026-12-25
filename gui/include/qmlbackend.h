@@ -3,6 +3,7 @@
 #include "streamsession.h"
 #include "discoverymanager.h"
 #include "qmlmainwindow.h"
+#include <QSystemTrayIcon>
 #include "qmlcontroller.h"
 #include "qmlsettings.h"
 
@@ -198,6 +199,8 @@ public:
     void disableZeroCopy() { disable_zero_copy = true; };
     void enableZeroCopy()  { disable_zero_copy = false; };
 
+    // a system notification in the corner of the screen (the booking has started); a click opens INSID
+    Q_INVOKABLE void insidNotify(const QString &title, const QString &text);
     Q_INVOKABLE void deleteHost(int index);
     Q_INVOKABLE void wakeUpHost(int index, QString nickname = QString());
     Q_INVOKABLE void addManualHost(int index, const QString &address);
@@ -328,6 +331,7 @@ private:
     Settings *settings = {};
     QmlSettings *settings_qml = {};
     QmlMainWindow *window = {};
+    QSystemTrayIcon *insid_tray = {};
     StreamSession *session = {};
     QThread *frame_thread = {};
     QTimer *psn_reconnect_timer = {};
