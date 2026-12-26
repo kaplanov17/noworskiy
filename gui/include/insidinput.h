@@ -114,6 +114,7 @@ class InsidInput : public QObject
 		bool locked = false;
 
 		double sensitivity;
+		double gain_x = 1.0, gain_y = 1.0;	// standard camera speed, horizontal and vertical (Settings)
 		double anti_deadzone;
 		double curve;
 		bool invert_y;

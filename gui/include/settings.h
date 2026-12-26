@@ -448,6 +448,9 @@ class Settings : public QObject
 		void SetInsidKbmEnabled(bool enabled);
 		double GetInsidMouseSensitivity() const;
 		void SetInsidMouseSensitivity(double value);
+		// the camera's standard speed on top of F9/F10: horizontal ×1.30, vertical ×1.15 since 0.58;
+		// players who had already tuned F9/F10 keep their old feel (×1.0), decided once on the first start
+		void GetInsidMouseGain(double *x, double *y);
 		double GetInsidMouseAntiDeadzone() const;
 		double GetInsidMouseCurve() const;
 		bool GetInsidInvertY() const;

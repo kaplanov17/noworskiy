@@ -1018,6 +1018,19 @@ void Settings::SetInsidMouseSensitivity(double value)
 	settings.setValue("insid/mouse_sensitivity", value);
 }
 
+void Settings::GetInsidMouseGain(double *x, double *y)
+{
+	QString base = settings.value("insid/mouse_base").toString();
+	if(base.isEmpty())
+	{
+		// first start of 0.58: someone who already pressed F9/F10 keeps exactly what they had
+		base = settings.contains("insid/mouse_sensitivity") ? "1" : "2";
+		settings.setValue("insid/mouse_base", base);
+	}
+	*x = base == "2" ? 1.30 : 1.0;
+	*y = base == "2" ? 1.15 : 1.0;
+}
+
 double Settings::GetInsidMouseAntiDeadzone() const
 {
 	return std::clamp(settings.value("insid/mouse_anti_deadzone", 0.15).toDouble(), 0.0, 0.6);

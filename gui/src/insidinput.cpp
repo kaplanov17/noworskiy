@@ -131,6 +131,7 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 	settings(settings)
 {
 	sensitivity = settings->GetInsidMouseSensitivity();
+	settings->GetInsidMouseGain(&gain_x, &gain_y);
 	anti_deadzone = settings->GetInsidMouseAntiDeadzone();
 	curve = settings->GetInsidMouseCurve();
 	invert_y = settings->GetInsidInvertY();
@@ -205,7 +206,7 @@ InsidInput::InsidInput(Settings *settings, QObject *parent)
 	tick_timer->setInterval(4);
 	connect(tick_timer, &QTimer::timeout, this, &InsidInput::Tick);
 
-	qInfo() << "INSID input: sensitivity" << sensitivity << "anti-deadzone" << anti_deadzone << "curve" << curve;
+	qInfo() << "INSID input: sensitivity" << sensitivity << "gain" << gain_x << gain_y << "anti-deadzone" << anti_deadzone << "curve" << curve;
 }
 
 int InsidInput::PhysicalKey(QKeyEvent *event)
@@ -618,8 +619,8 @@ void InsidInput::Tick()
 		sx += m.dx;
 		sy += m.dy;
 	}
-	const double vx = sx / WINDOW;   // pixels per millisecond
-	const double vy = sy / WINDOW;
+	const double vx = sx / WINDOW * gain_x;   // pixels per millisecond, with the standard camera speed
+	const double vy = sy / WINDOW * gain_y;
 	const double speed = std::hypot(vx, vy);
 	// at sensitivity 1, about 1500 pixels per second turns the camera at full speed
 	const double norm = speed * sensitivity / 1.5;
