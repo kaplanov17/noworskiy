@@ -109,6 +109,8 @@ class QmlBackend : public QObject
     // the console did not answer the first time (asleep, or the gate was still opening): the app
     // wakes it and tries again by itself for up to ~50 s; the stream view keeps its splash meanwhile
     Q_PROPERTY(bool insidWaking READ insidWaking NOTIFY insidWakingChanged)
+    // the picture was lost mid-game and the app connects again by itself (no launch presses then)
+    Q_PROPERTY(bool insidReconnecting READ insidReconnecting NOTIFY insidReconnectingChanged)
     Q_PROPERTY(QString insidBuild READ insidBuild CONSTANT)
     Q_PROPERTY(QString insidVersion READ insidVersion CONSTANT)
 
@@ -221,6 +223,12 @@ public:
     bool insidWaking() const { return insid_waking; }
     // INSID: connect to the console with the data the server returned for "Play"
     Q_INVOKABLE bool insidConnect(const QVariantMap &play);
+    // a fresh «Играть» answer for the same booking (the gate lets the new address in): drop the dead
+    // stream and connect again, trying for about a minute while the console lets go of the old one
+    Q_INVOKABLE bool insidReconnect(const QVariantMap &play);
+    // the server would not give the game back (e.g. the booking is over): show why and leave
+    Q_INVOKABLE void insidReconnectFailed(const QString &text);
+    bool insidReconnecting() const { return insid_reconnecting; }
     Q_INVOKABLE void copyText(const QString &text) const;
     // INSID: on the Mac the search for consoles at home runs only on the owner's console list
     Q_INVOKABLE void insidAllowLocalDiscovery(bool allow);
@@ -279,6 +287,9 @@ signals:
     void autoConnectChanged();
     void insidSessionChanged();
     void insidWakingChanged();
+    void insidReconnectingChanged();
+    // the stream broke mid-game: QML asks the server for a fresh «Играть» and calls insidReconnect
+    void insidReconnectNeeded();
     void insidUpdateProgress(double fraction);
     void insidUpdateFailed(const QString &message);
     // the game did not start after all attempts (or the stream broke during the game): for the server
@@ -392,6 +403,9 @@ private:
     int insid_generation = 0;
     bool insid_waking = false;
     bool insid_connected = false;
+    bool insid_reconnecting = false;
+    bool insid_reconnect_restart = false;   // our own Stop() of the dead stream: connect again after teardown
+    void setInsidReconnecting(bool on);
     QElapsedTimer insid_since;
     bool settings_allocd = false;
     HostMAC auto_connect_mac = {};

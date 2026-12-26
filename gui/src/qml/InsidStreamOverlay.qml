@@ -46,6 +46,55 @@ Item {
         xhr.send(body ? JSON.stringify(body) : "");
     }
 
+    // The picture was lost mid-game: ask the server for «Играть» again (the gate lets the current
+    // address in — it may have changed, e.g. cable → Wi-Fi → mobile) and reconnect. While the
+    // internet is still down the request fails: try again every 5 s for 90 s.
+    property bool reconnectBusy: false
+    property real reconnectUntil: 0
+    function reconnect() {
+        if (reconnectBusy || Chiaki.insidBookingId <= 0)
+            return;
+        reconnectBusy = true;
+        if (reconnectUntil < Date.now())
+            reconnectUntil = Date.now() + 90000;
+        let xhr = new XMLHttpRequest();
+        xhr.open("POST", Chiaki.settings.insidServer + "/api/v1/play");
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.setRequestHeader("Authorization", "Bearer " + Chiaki.settings.insidToken);
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return;
+            let data = null;
+            try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
+            if (xhr.status >= 200 && xhr.status < 300 && data) {
+                reconnectBusy = false;
+                reconnectUntil = 0;
+                let skew = data.server_time - Date.now() / 1000;
+                Chiaki.insidEndsAt = (data.ends_at - skew) * 1000;
+                if (!Chiaki.insidReconnect(data))
+                    Chiaki.insidReconnectFailed("Не получилось переподключиться к приставке. Нажмите «Играть», чтобы вернуться в игру — время брони идёт.");
+            } else if (xhr.status >= 400 && xhr.status < 500) {
+                // the server answered no (the booking is over, …): nothing to wait for
+                reconnectBusy = false;
+                reconnectUntil = 0;
+                Chiaki.insidReconnectFailed((data && data.detail) ? String(data.detail)
+                                            : "Не получилось вернуться в игру. Нажмите «Играть» на главном экране.");
+            } else if (Date.now() < reconnectUntil) {
+                reconnectRetry.start();     // no internet yet
+            } else {
+                reconnectBusy = false;
+                reconnectUntil = 0;
+                Chiaki.insidReconnectFailed("Интернет так и не появился. Когда он вернётся, нажмите «Играть» — время брони идёт.");
+            }
+        };
+        xhr.send(JSON.stringify({booking_id: Chiaki.insidBookingId}));
+    }
+    Timer {
+        id: reconnectRetry
+        interval: 5000
+        onTriggered: { ov.reconnectBusy = false; ov.reconnect(); }
+    }
+
     // The game did not start (or the stream broke): the admin shows it in the booking's row.
     function reportPlayError(code, text, attempts, duringGame) {
         if (Chiaki.insidBookingId <= 0)

@@ -1,7 +1,7 @@
 // INSID: hints for the controller buttons the game asks for (✕ □ ○ △ …), shown over the game.
 // A. A small strip in the bottom-right corner (the minimap is bottom-left), on by default,
 //    F2 hides / shows it (remembered).
-// B. While Tab is held (on the Mac the key left of 1): a card a bit above the middle with every button.
+// B. While Ё / ` (the key left of 1) is held: a card a bit above the middle with every button.
 //    Only the hint key is taken by INSID: moving, shooting and the rest keep working while the card is up.
 // With the OpenGL renderer QML can't be drawn over the video, so both are also made as small windows
 // on top of the stream that never take the mouse or the keyboard.
@@ -24,7 +24,7 @@ Item {
 
     property bool held: false
     readonly property bool mac: Qt.platform.os === "osx" || Qt.platform.os === "macos"
-    readonly property string holdKey: mac ? "`" : "Tab"
+    readonly property string holdKey: "Ё"
     readonly property real s: Math.max(0.75, Math.min(1.35, (separateMode ? windowHeight : height) / 1080))
     readonly property bool stripShown: store.strip && !blocked && Chiaki.session !== null
     readonly property bool cardShown: held && !blocked && Chiaki.session !== null

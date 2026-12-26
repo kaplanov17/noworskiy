@@ -4,7 +4,7 @@ import QtQuick
 
 Rectangle {
     id: card
-    property string holdKey: "Tab"
+    property string holdKey: "Ё"
     width: 1240
     height: col.implicitHeight + 40
     radius: 18

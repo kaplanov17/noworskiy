@@ -7785,12 +7785,9 @@ bool QmlMainWindow::insidHandleKey(QKeyEvent *event)
 
     // hints over the game: hold the key for the card, F2 for the strip. The game never gets these keys,
     // every other key keeps working while the card is shown.
-#ifdef Q_OS_MACOS
+    // ` / Ё (§ on European Mac keyboards), the key left of 1, everywhere (Tab is the weapon wheel now)
     const bool hintsKey = event->key() == Qt::Key_QuoteLeft || event->key() == 0x0401 || event->key() == 0x0451
                           || event->key() == Qt::Key_section;
-#else
-    const bool hintsKey = event->key() == Qt::Key_Tab;
-#endif
     if (hintsKey) {
         if (!event->isAutoRepeat())
             emit insidHintsHold(press);

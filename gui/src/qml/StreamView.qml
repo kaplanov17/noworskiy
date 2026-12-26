@@ -158,9 +158,11 @@ Item {
             anchors.fill: parent
             busy: (sessionLoading || loadingView.launching || loadingView.waking) && !sessionError
             title: sessionError ? (errorTitleLabel.text || "Не получилось запустить игру")
+                   : loadingView.waking && Chiaki.insidReconnecting ? "Связь пропала — переподключаемся…"
                    : loadingView.waking ? "Будим приставку…"
                    : loadingView.launching ? "Запускаем GTA VI…" : "Игра запускается…"
             subtitle: sessionError ? errorTextLabel.text
+                      : loadingView.waking && Chiaki.insidReconnecting ? "Игра на приставке не прервалась, вы вернётесь туда же. Обычно это занимает до минуты."
                       : loadingView.waking ? "Она спала или ещё заканчивает прошлую игру. Обычно это меньше минуты."
                       : loadingView.launching ? view.insidLaunchSubtitle : "Приятной игры!"
             vehicleHint: !sessionError && Chiaki.insidBookingId > 0
@@ -168,7 +170,7 @@ Item {
                   : "Для стабильной и чёткой картинки рекомендуем подключиться к роутеру кабелем (Ethernet) или по Wi‑Fi 5 ГГц,\n"
                     + "а на время игры закрыть видео, загрузки и торренты.\n\n"
                     + "Чтобы открыть меню, зажмите Esc.\n"
-                    + "Раскладка клавиш — Tab или F1."
+                    + "Раскладка клавиш — Ё или F1."
         }
 
         // chiaki fills these in on errors; they are shown through the splash above
@@ -239,6 +241,11 @@ Item {
     property bool insidLaunching: false     // the splash says "Запускаем GTA VI…" and input is locked
     property bool insidLaunchDone: false
     function insidPrepareLaunch() {
+        // a reconnect mid-game: the game is already running, nothing to press
+        if (Chiaki.insidReconnecting) {
+            insidLaunchDone = true;
+            return;
+        }
         if (insidLaunchDone || !Chiaki.session || !Chiaki.session.insidMode || !Chiaki.insidAutostart || Chiaki.insidBookingId <= 0)
             return;
         insidLaunchDone = true;
@@ -303,8 +310,16 @@ Item {
                              && !view.insidLaunching && !view.insidClosing;
             const ms = Chiaki.window.insidMsSinceFrame();
             view.insidNetLost = watching && ms > 2000;
+            // no picture for 6 s (e.g. the cable was pulled and the computer went on Wi-Fi): the old
+            // stream won't come back by itself, so connect again (once every 20 s at most)
+            if (watching && ms > 6000 && !Chiaki.insidReconnecting && !insidOverlay.reconnectBusy
+                    && Date.now() - view.insidReconnectAskedAt > 20000) {
+                view.insidReconnectAskedAt = Date.now();
+                insidOverlay.reconnect();
+            }
         }
     }
+    property real insidReconnectAskedAt: 0
     onInsidNetLostChanged: Chiaki.window.requestOverlayUpdate()
     InsidSplash {
         anchors.fill: parent
@@ -1377,6 +1392,12 @@ Item {
             // an INSID player needs time to read what happened (the text is in Russian)
             closeTimer.interval = Chiaki.insidBookingId > 0 ? 9000 : 2000;
             closeTimer.start();
+        }
+
+        // the stream broke mid-game: get a fresh «Играть» from the server and connect again
+        function onInsidReconnectNeeded() {
+            view.insidReconnectAskedAt = Date.now();
+            insidOverlay.reconnect();
         }
 
         // tell the server, so the owner sees it in the admin (and gets a Telegram)

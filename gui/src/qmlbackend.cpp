@@ -1257,24 +1257,44 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         if (session != session_for_connections)
             return;
 
-        if (chiaki_quit_reason_is_error(reason) && !insid_play.isEmpty()) {
+        if (insid_reconnect_restart && !insid_play.isEmpty()) {
+            // INSID: we stopped the dead stream ourselves: connect again once it is torn down
+            insid_reconnect_restart = false;
+            const int generation = insid_generation;
+            QTimer::singleShot(1500, this, [this, generation] {
+                if (generation != insid_generation || session || insid_play.isEmpty())
+                    return;
+                if (!insidStartAttempt())
+                    insidReconnectFailed(QStringLiteral("Не получилось переподключиться к приставке. Нажмите «Играть», чтобы вернуться в игру — время брони идёт."));
+            });
+        } else if (chiaki_quit_reason_is_error(reason) && !insid_play.isEmpty() && insid_connected && !insid_reconnecting) {
+            // INSID: the stream broke mid-game: keep the splash and let QML get a fresh «Играть» to reconnect
+            qCInfo(chiakiGui) << "INSID: the stream broke during the game (" << chiaki_quit_reason_string(reason) << "), reconnecting";
+            setInsidReconnecting(true);
+            setInsidWaking(true);
+            emit insidReconnectNeeded();
+        } else if (chiaki_quit_reason_is_error(reason) && !insid_play.isEmpty()) {
             // INSID: the console may be asleep or the gate still opening -> wake it and try again
             const bool during_game = insid_connected;
             const QString code = QString::fromUtf8(chiaki_quit_reason_string(reason))
                                  + (reason_str.isEmpty() ? QString() : QStringLiteral(" / ") + reason_str);
-            if (!during_game && insidRetryable(reason) && insid_attempts < INSID_MAX_ATTEMPTS
-                && insid_since.elapsed() < INSID_RETRY_WINDOW_MS)
+            // a reconnect keeps trying longer: the console holds the old stream for a while ("RP in use")
+            const int max_attempts = insid_reconnecting ? 14 : INSID_MAX_ATTEMPTS;
+            const qint64 window_ms = insid_reconnecting ? 90000 : INSID_RETRY_WINDOW_MS;
+            if (!during_game && insidRetryable(reason) && insid_attempts < max_attempts
+                && insid_since.elapsed() < window_ms)
             {
                 qCInfo(chiakiGui) << "INSID: attempt" << insid_attempts << "failed (" << code << "), trying again";
                 setInsidWaking(true);
                 const int generation = insid_generation;
-                const int delay = insid_attempts == 1 ? 2500 : insid_attempts == 2 ? 4000 : 6000;
+                const int delay = insid_reconnecting ? 5000 : insid_attempts == 1 ? 2500 : insid_attempts == 2 ? 4000 : 6000;
                 QTimer::singleShot(delay, this, [this, generation, code] {
                     if (generation != insid_generation || session || insid_play.isEmpty())
                         return;
                     if (insidStartAttempt())
                         return;
                     const QString text = insidQuitText(CHIAKI_QUIT_REASON_SESSION_REQUEST_UNKNOWN, false);
+                    setInsidReconnecting(false);
                     setInsidWaking(false);
                     emit sessionError(QStringLiteral("Не получилось подключиться к приставке"),
                                       text + QStringLiteral("\n\nКод для поддержки: ") + code);
@@ -1284,7 +1304,8 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
             }
             else
             {
-                const QString text = insidQuitText(reason, during_game);
+                const QString text = insidQuitText(reason, during_game || insid_reconnecting);
+                setInsidReconnecting(false);
                 setInsidWaking(false);
                 emit sessionError(during_game ? QStringLiteral("Связь с приставкой оборвалась")
                                               : QStringLiteral("Не получилось подключиться к приставке"),
@@ -1297,7 +1318,7 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
             if (!reason_str.isEmpty())
                 m += "\n" + tr("Reason") + ": \"" + reason_str + "\"";
             emit sessionError(tr("Session has quit"), m);
-        } else if (!insid_play.isEmpty()) {
+        } else if (!insid_play.isEmpty() && !insid_reconnecting) {
             // the game ended normally (the player left, or the console went to rest mode)
             insid_play.clear();
             setInsidWaking(false);
@@ -1687,10 +1708,61 @@ bool QmlBackend::insidConnect(const QVariantMap &play)
     insid_play = play;
     insid_attempts = 0;
     insid_connected = false;
+    insid_reconnect_restart = false;
     insid_generation++;
     insid_since.start();
+    setInsidReconnecting(false);
     setInsidWaking(false);
     return insidStartAttempt();
+}
+
+void QmlBackend::setInsidReconnecting(bool on)
+{
+    if (insid_reconnecting == on)
+        return;
+    insid_reconnecting = on;
+    emit insidReconnectingChanged();
+}
+
+bool QmlBackend::insidReconnect(const QVariantMap &play)
+{
+    if (play.value("host").toString().trimmed().isEmpty())
+        return false;
+    qCInfo(chiakiGui) << "INSID: reconnecting to the game";
+    insid_play = play;              // the fresh answer: the gate already lets the current address in
+    insid_attempts = 0;
+    insid_connected = false;
+    insid_generation++;
+    insid_since.start();
+    setInsidReconnecting(true);
+    setInsidWaking(true);
+    if (session)
+    {
+        insid_reconnect_restart = true;   // SessionQuit connects again once the dead stream is gone
+        session->Stop();
+        return true;
+    }
+    const int generation = insid_generation;
+    QTimer::singleShot(500, this, [this, generation] {
+        if (generation != insid_generation || session || insid_play.isEmpty())
+            return;
+        if (!insidStartAttempt())
+            insidReconnectFailed(QStringLiteral("Не получилось переподключиться к приставке. Нажмите «Играть», чтобы вернуться в игру — время брони идёт."));
+    });
+    return true;
+}
+
+void QmlBackend::insidReconnectFailed(const QString &text)
+{
+    qCInfo(chiakiGui) << "INSID: reconnect given up:" << text;
+    insid_reconnect_restart = false;
+    insid_play.clear();
+    insid_generation++;
+    setInsidReconnecting(false);
+    setInsidWaking(false);
+    if (session)
+        session->Stop();
+    emit sessionError(QStringLiteral("Связь с приставкой оборвалась"), text);
 }
 
 void QmlBackend::setInsidWaking(bool waking)
@@ -1797,6 +1869,9 @@ bool QmlBackend::insidStartAttempt()
         {
             insid_connected = true;
             setInsidWaking(false);
+            if (insid_reconnecting)
+                qCInfo(chiakiGui) << "INSID: reconnected after" << insid_since.elapsed() << "ms";
+            setInsidReconnecting(false);
         }
     });
     return true;

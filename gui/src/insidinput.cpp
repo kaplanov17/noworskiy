@@ -51,10 +51,11 @@ const Binding foot_layout[] = {
 	{Qt::Key_R,          ActButton,    CHIAKI_CONTROLLER_BUTTON_BOX},      // reload
 	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // △: enter / exit vehicle, take, open…
 	{Qt::Key_Q,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // cover
-	{Qt::Key_CapsLock,   ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // weapon wheel
-#ifdef Q_OS_MACOS
-	// on the Mac Caps Lock is a switch (and often changes the keyboard language), so Tab does it too
-	{Qt::Key_Tab,        ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},
+	{Qt::Key_Tab,        ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // weapon wheel (hold), everywhere
+#ifndef Q_OS_MACOS
+	// on Windows Caps Lock opens it too; on the Mac Caps Lock is a switch (no release when the finger
+	// lifts, so the wheel stayed open until the next press), there it does nothing
+	{Qt::Key_CapsLock,   ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},
 #endif
 	{Qt::Key_C,          ActButton,    CHIAKI_CONTROLLER_BUTTON_MOON},     // crouch / stealth
 	{Qt::Key_X,          ActButton,    CHIAKI_CONTROLLER_BUTTON_R3},       // look back

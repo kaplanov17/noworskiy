@@ -5,11 +5,11 @@ import QtQuick
 Rectangle {
     id: strip
     property real s: 1
-    property string holdKey: "Tab"
+    property string holdKey: "Ё"
     // △ is shown on G: G is the plain triangle (take, open, search…); F is only for getting in and out
     readonly property var items: [
         ["#7fb0ff", "✕", "Пробел"], ["#ff86d6", "□", "E"], ["#ff6f6f", "○", "C"], ["#52d69a", "△", "F"],
-        ["", "L1", "Caps"], ["", "R1", "Q"], ["", "L2", "ПКМ"], ["", "R2", "ЛКМ"]]
+        ["", "L1", "Tab"], ["", "R1", "Q"], ["", "L2", "ПКМ"], ["", "R2", "ЛКМ"]]
     readonly property real rowH: Math.round(22 * s)
     radius: Math.round(9 * s)
     color: Qt.rgba(0.04, 0.02, 0.08, 0.32)
