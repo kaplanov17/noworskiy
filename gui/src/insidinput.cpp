@@ -85,7 +85,7 @@ const Binding driving_layout[] = {
 	{MOUSE_LEFT,         ActButton,    CHIAKI_CONTROLLER_BUTTON_R1},       // shoot
 	{MOUSE_RIGHT,        ActButton,    CHIAKI_CONTROLLER_BUTTON_L1},       // take out the weapon
 	{Qt::Key_F,          ActButton,    CHIAKI_CONTROLLER_BUTTON_PYRAMID},  // exit vehicle
-	{Qt::Key_E,          ActButton,    CHIAKI_CONTROLLER_BUTTON_L3},       // horn / nitro
+	// E is not here: it stays □ as on foot (heal, 26.12); horn / nitro (L3) is Shift, which falls back to on foot's L3
 	// the arrows stay the d-pad as on foot: the phone, hold ← radio / vehicle menu, hold → partner menu
 	// motorbike lean is the left stick up / down: 2 forward, 3 back
 	{Qt::Key_2,          ActLeftUp,    0},
